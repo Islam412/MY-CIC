@@ -2,7 +2,7 @@
 
 A unified mobile platform for students, doctors, administrators, finance staff, and technical support at the Canadian Institute Egypt. The app is local-first by design and can connect the “Ki” assistant to several free AI providers or any OpenAI-compatible API.
 
-**Current version:** `1.2.0+3`  
+**Current version:** `1.2.0+4`  
 **Package name:** `com.canadianinstitute.canadian_institute_app`
 
 ---
@@ -208,6 +208,8 @@ Available roles:
 - `technical`
 
 Permissions are enforced in `lib/core/permissions.dart` and `lib/routing/router.dart`. Students cannot modify the weekly schedule or administrative data.
+
+The university-issued academic number is immutable. It is generated once when an account is created, protected with a local integrity seal, kept unique across users, and restored automatically if stored data is tampered with. Academic number editing has been removed from the student profile, admin user management, and imported student accounts.
 
 ---
 
