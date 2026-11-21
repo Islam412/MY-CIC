@@ -116,12 +116,9 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
                               ref.read(appProvider.notifier).updateUser(u.copyWith(active: !u.active));
                               showMessage(context, u.active ? 'تم إيقاف الحساب' : 'تم تفعيل الحساب');
                               setState(() {});
-                            } else if (v == 'academic') {
-                              _showEditAcademicNumber(context, ref, u);
                             }
                           },
                           itemBuilder: (context) => [
-                            const PopupMenuItem(value: 'academic', child: AppText('تعديل الرقم الأكاديمي')),
                             PopupMenuItem(value: 'toggle', child: AppText(u.active ? 'إيقاف الحساب' : 'تفعيل الحساب')),
                           ],
                         ),
@@ -135,44 +132,12 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
     );
   }
 
-  void _showEditAcademicNumber(BuildContext context, WidgetRef ref, AppUser user) {
-    final controller = TextEditingController(text: user.academicNumber ?? '');
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const AppText('تعديل الرقم الأكاديمي'),
-        content: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            AppText('${userName(user)} · ${user.role.label}', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-            const SizedBox(height: 12),
-            AppTextField(label: 'الرقم الأكاديمي', controller: controller, hint: 'مثال: CI-2024-0142'),
-          ]),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const AppText('إلغاء')),
-          FilledButton(onPressed: () {
-            final number = controller.text.trim();
-            ref.read(appProvider.notifier).updateUser(user.copyWith(
-                  academicNumber: number.isEmpty ? null : number,
-                  studentCode: user.role == AppRole.student ? (number.isEmpty ? null : number) : user.studentCode,
-                ));
-            Navigator.pop(context);
-            showMessage(context, 'تم حفظ الرقم الأكاديمي');
-            setState(() {});
-          }, child: const AppText('حفظ')),
-        ],
-      ),
-    );
-  }
-
   void _showAddUser(BuildContext context, WidgetRef ref) {
     final name = TextEditingController();
     final nameEn = TextEditingController();
     final email = TextEditingController();
     final phone = TextEditingController();
     final dept = TextEditingController();
-    final academic = TextEditingController();
     AppRole role = AppRole.student;
     Branch branch = Branch.zayed;
 
@@ -187,7 +152,7 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
             AppTextField(label: 'الاسم بالإنجليزية', controller: nameEn),
             AppTextField(label: 'البريد الإلكتروني', controller: email, keyboard: TextInputType.emailAddress),
             AppTextField(label: 'الهاتف', controller: phone, keyboard: TextInputType.phone),
-            AppTextField(label: 'الرقم الأكاديمي', controller: academic, hint: 'اختياري · يُولّد تلقائياً'),
+            const AppText('الرقم الأكاديمي سيولّد تلقائياً ولا يمكن تعديله.', style: TextStyle(fontSize: 11, color: AppColors.muted)),
             AppTextField(label: 'القسم', controller: dept),
             DropdownButtonFormField<AppRole>(
               initialValue: role,
@@ -207,10 +172,6 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
             TextButton(onPressed: () => Navigator.pop(context), child: const AppText('إلغاء')),
             FilledButton(onPressed: () {
               if (name.text.trim().isEmpty || email.text.trim().isEmpty) return;
-              final generated = role == AppRole.student
-                  ? 'CI-${DateTime.now().year}-${DateTime.now().millisecond.toString().padLeft(4, '0')}'
-                  : 'CI-EMP-${DateTime.now().millisecond.toString().padLeft(3, '0')}';
-              final number = academic.text.trim().isEmpty ? generated : academic.text.trim();
               ref.read(appProvider.notifier).addUser(AppUser(
                     id: newId(),
                     name: name.text.trim(),
@@ -220,8 +181,6 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
                     role: role,
                     branch: branch,
                     department: dept.text.trim(),
-                    studentCode: role == AppRole.student ? number : null,
-                    academicNumber: number,
                     joinedAt: DateTime.now(),
                   ));
               Navigator.pop(context);

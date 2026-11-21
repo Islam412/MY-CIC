@@ -15,6 +15,7 @@ class AppUser {
   final String department;
   final String? studentCode;
   final String? academicNumber;
+  final String? academicNumberSeal;
   final String? jobTitle;
   final String? avatarBase64;
   final String? cardFrontBase64;
@@ -33,6 +34,7 @@ class AppUser {
     required this.department,
     this.studentCode,
     this.academicNumber,
+    this.academicNumberSeal,
     this.jobTitle,
     this.avatarBase64,
     this.cardFrontBase64,
@@ -40,6 +42,21 @@ class AppUser {
     this.active = true,
     required this.joinedAt,
   });
+
+  static String academicSeal(String id, String number) {
+    var hash = 0x811c9dc5;
+    for (final codeUnit in 'MyCIC|$id|$number'.codeUnits) {
+      hash ^= codeUnit;
+      hash = (hash * 0x01000193) & 0xffffffff;
+    }
+    return hash.toRadixString(16).padLeft(8, '0');
+  }
+
+  static String fallbackAcademicNumber(AppRole role, String id, String? studentCode) {
+    final code = studentCode?.trim();
+    if (code != null && code.isNotEmpty) return code;
+    return role == AppRole.student ? 'CI-ST-$id' : 'CI-${role.code}-$id';
+  }
 
   String get initials => name
       .trim()
@@ -64,6 +81,7 @@ class AppUser {
         'department': department,
         'studentCode': studentCode,
         'academicNumber': academicNumber,
+        'academicNumberSeal': academicNumberSeal,
         'jobTitle': jobTitle,
         'avatarBase64': avatarBase64,
         'cardFrontBase64': cardFrontBase64,
@@ -78,9 +96,10 @@ class AppUser {
     final storedStudentCode = j['studentCode']?.toString();
     final studentCode = storedStudentCode == null || storedStudentCode.isEmpty ? null : storedStudentCode;
     final storedAcademic = j['academicNumber']?.toString();
-    final academicNumber = storedAcademic == null || storedAcademic.isEmpty
-        ? studentCode ?? (role == AppRole.student ? 'CI-ST-$id' : 'CI-${role.code}-$id')
-        : storedAcademic;
+    final storedSeal = j['academicNumberSeal']?.toString();
+    final fallback = fallbackAcademicNumber(role, id, studentCode);
+    final sealMatches = storedSeal == null || storedSeal == academicSeal(id, storedAcademic ?? '');
+    final academicNumber = storedAcademic == null || storedAcademic.isEmpty || !sealMatches ? fallback : storedAcademic;
     return AppUser(
       id: id,
       name: j['name'] ?? '',
@@ -95,6 +114,7 @@ class AppUser {
       department: j['department'] ?? '',
       studentCode: studentCode,
       academicNumber: academicNumber,
+      academicNumberSeal: academicSeal(id, academicNumber),
       jobTitle: j['jobTitle'],
       avatarBase64: j['avatarBase64'],
       cardFrontBase64: j['cardFrontBase64'],
@@ -112,6 +132,7 @@ class AppUser {
     String? email,
     String? studentCode,
     String? academicNumber,
+    String? academicNumberSeal,
     String? department,
     AppRole? role,
     Branch? branch,
@@ -131,6 +152,7 @@ class AppUser {
         department: department ?? this.department,
         studentCode: studentCode ?? this.studentCode,
         academicNumber: academicNumber ?? this.academicNumber,
+        academicNumberSeal: academicNumberSeal ?? this.academicNumberSeal,
         jobTitle: jobTitle ?? this.jobTitle,
         avatarBase64: avatarBase64 ?? this.avatarBase64,
         cardFrontBase64: cardFrontBase64 ?? this.cardFrontBase64,

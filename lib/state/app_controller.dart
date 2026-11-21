@@ -7,6 +7,7 @@ import '../core/config.dart';
 import '../core/enums.dart';
 import '../data/mock_data.dart';
 import '../data/models.dart';
+import '../services/academic_number_service.dart';
 import '../services/local_store.dart';
 import '../services/grading_service.dart';
 import '../services/notification_service.dart';
@@ -110,9 +111,12 @@ class AppController extends Notifier<AppState> {
   @override
   AppState build() {
     final s = AppState.initial();
+    final storedUser = _readOne<AppUser>('user', AppUser.fromJson);
+    final users = AcademicNumberService.lockAll(_readList<AppUser>('users', AppUser.fromJson, s.users, seedEmpty: true));
+    final currentUser = storedUser == null ? null : AcademicNumberService.lock(storedUser, AcademicNumberService.numbers(users));
     return AppState(
-      currentUser: _readOne<AppUser>('user', AppUser.fromJson),
-      users: _readList<AppUser>('users', AppUser.fromJson, s.users, seedEmpty: true),
+      currentUser: currentUser,
+      users: users,
       courses: _readList<Course>('courses', Course.fromJson, s.courses, seedEmpty: true),
       schedule: _readList<ScheduleItem>('schedule', ScheduleItem.fromJson, s.schedule, seedEmpty: true),
       materials: _readList<StudyMaterial>('materials', StudyMaterial.fromJson, s.materials, seedEmpty: true),
@@ -485,19 +489,38 @@ class AppController extends Notifier<AppState> {
   }
 
   void addUser(AppUser user) {
-    _commit(_copy(users: [...state.users, user]));
-    notify('مستخدم جديد', 'انضم ${user.name} إلى المعهد', AppNotificationType.user, targetRole: AppRole.admin);
+    final locked = AcademicNumberService.lock(user, AcademicNumberService.numbers(state.users));
+    _commit(_copy(users: [...state.users, locked]));
+    notify('مستخدم جديد', 'انضم ${locked.name} إلى المعهد', AppNotificationType.user, targetRole: AppRole.admin);
   }
 
   void addUsers(List<AppUser> users) {
     if (users.isEmpty) return;
-    _commit(_copy(users: [...state.users, ...users]));
-    notify('مستخدمون جدد', 'تمت إضافة ${users.length} حساب جديد', AppNotificationType.user, targetRole: AppRole.admin);
+    final used = AcademicNumberService.numbers(state.users);
+    final locked = <AppUser>[];
+    for (final user in users) {
+      final item = AcademicNumberService.lock(user, used);
+      used.add(item.academicNumber!);
+      locked.add(item);
+    }
+    _commit(_copy(users: [...state.users, ...locked]));
+    notify('مستخدمون جدد', 'تمت إضافة ${locked.length} حساب جديد', AppNotificationType.user, targetRole: AppRole.admin);
   }
 
   void updateUser(AppUser user) {
-    final users = state.users.map((u) => u.id == user.id ? user : u).toList();
-    final current = state.currentUser?.id == user.id ? user : state.currentUser;
+    final existing = state.users.firstWhere(
+      (u) => u.id == user.id,
+      orElse: () => user,
+    );
+    final protected = existing.academicNumber == null
+        ? AcademicNumberService.lock(user, AcademicNumberService.numbers(state.users))
+        : user.copyWith(
+            studentCode: existing.studentCode,
+            academicNumber: existing.academicNumber,
+            academicNumberSeal: existing.academicNumberSeal,
+          );
+    final users = state.users.map((u) => u.id == protected.id ? protected : u).toList();
+    final current = state.currentUser?.id == protected.id ? protected : state.currentUser;
     state = _copy(currentUser: current, users: users);
     _write('users', users);
     if (current != null) _write('user', current);

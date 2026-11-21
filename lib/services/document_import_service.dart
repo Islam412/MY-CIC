@@ -290,7 +290,6 @@ class DocumentImportService {
         branch: draft.branch,
         department: draft.department.isEmpty ? 'عام' : draft.department,
         studentCode: code,
-        academicNumber: code,
         joinedAt: DateTime.now(),
       );
 

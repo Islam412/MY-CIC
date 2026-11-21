@@ -12,6 +12,7 @@ import 'package:canadian_institute_app/core/theme.dart';
 import 'package:canadian_institute_app/core/translations.dart';
 import 'package:canadian_institute_app/data/mock_data.dart';
 import 'package:canadian_institute_app/data/models.dart';
+import 'package:canadian_institute_app/services/academic_number_service.dart';
 import 'package:canadian_institute_app/services/ai_service.dart';
 import 'package:canadian_institute_app/services/progress_analytics_service.dart';
 import 'package:canadian_institute_app/state/app_controller.dart';
@@ -113,6 +114,43 @@ void main() {
       'department': 'هندسة الحاسبات',
     });
     expect(user.academicNumber, 'CI-DR-u_doctor_1');
+  });
+
+  test('academic number is restored when stored value is tampered', () {
+    final joinedAt = DateTime(2026, 1, 1);
+    final original = AppUser(
+      id: 'u_student_1',
+      role: AppRole.student,
+      name: 'Student',
+      email: 'student@ci.edu.eg',
+      phone: '',
+      branch: Branch.zayed,
+      department: 'CS',
+      studentCode: 'CI-2024-0142',
+      academicNumber: 'CI-2024-0142',
+      joinedAt: joinedAt,
+    );
+    final locked = AcademicNumberService.lock(original, const {});
+    final json = locked.toJson();
+    json['academicNumber'] = 'TAMPERED-999';
+    final restored = AppUser.fromJson(json);
+    expect(restored.academicNumber, 'CI-2024-0142');
+    expect(restored.academicNumberSeal, AppUser.academicSeal(restored.id, 'CI-2024-0142'));
+  });
+
+  test('academic numbers remain unique for every student', () {
+    final joinedAt = DateTime(2026, 1, 1);
+    final first = AcademicNumberService.lock(
+      AppUser(id: 'u1', role: AppRole.student, name: 'A', email: 'a@ci.edu.eg', phone: '', branch: Branch.zayed, department: 'CS', studentCode: 'CI-2024-0142', joinedAt: joinedAt),
+      const {},
+    );
+    final second = AcademicNumberService.lock(
+      AppUser(id: 'u2', role: AppRole.student, name: 'B', email: 'b@ci.edu.eg', phone: '', branch: Branch.zayed, department: 'CS', studentCode: 'CI-2024-0142', joinedAt: joinedAt),
+      {first.academicNumber!},
+    );
+    expect(second.academicNumber, isNot(first.academicNumber));
+    expect(second.studentCode, second.academicNumber);
+    expect(second.academicNumberSeal, AppUser.academicSeal(second.id, second.academicNumber!));
   });
 
   test('schedule item stores location time and lecture type', () {

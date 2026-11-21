@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/config.dart';
-import '../../core/enums.dart';
 import '../../core/theme.dart';
 import '../../core/translations.dart';
 import '../../services/media_store.dart';
@@ -84,35 +83,6 @@ class ProfilePage extends ConsumerWidget {
             nameEn: en.isEmpty ? (ar.isEmpty ? user.nameEn : ar) : en,
           ));
       if (context.mounted) showMessage(context, 'تم حفظ الاسم');
-    }
-
-    Future<void> editAcademicNumber() async {
-      final controller = TextEditingController(text: user.academicNumber ?? '');
-      final value = await showDialog<String>(
-        context: context,
-        builder: (context) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const AppText('تعديل الرقم الأكاديمي'),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const AppText('يظهر الرقم الأكاديمي في ملفك الشخصي ويستخدمه كي في الردود.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-              const SizedBox(height: 12),
-              AppTextField(label: 'الرقم الأكاديمي', controller: controller, hint: 'مثال: CI-2024-0142'),
-            ]),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const AppText('إلغاء')),
-            FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: const AppText('حفظ')),
-          ],
-        ),
-      );
-      if (value == null) return;
-      final number = value.isEmpty ? null : value;
-      ref.read(appProvider.notifier).updateUser(user.copyWith(
-            academicNumber: number,
-            studentCode: user.role == AppRole.student ? number : user.studentCode,
-          ));
-      if (context.mounted) showMessage(context, 'تم حفظ الرقم الأكاديمي');
     }
 
     Widget imageOrInitials(String? value, double radius) {
@@ -200,13 +170,10 @@ class ProfilePage extends ConsumerWidget {
                 InfoRow(icon: Icons.phone_outlined, label: 'الهاتف', value: user.phone),
                 InfoRow(icon: Icons.location_on_outlined, label: 'الفرع', value: user.branch.label),
                 InfoRow(icon: Icons.domain_outlined, label: 'القسم', value: user.department),
-                InkWell(
-                  onTap: editAcademicNumber,
-                  borderRadius: BorderRadius.circular(10),
-                  child: Row(children: [
-                    Expanded(child: InfoRow(icon: Icons.badge_outlined, label: 'الرقم الأكاديمي', value: user.academicNumber ?? '-')),
-                    const Icon(Icons.edit_outlined, size: 16, color: AppColors.muted),
-                  ]),
+                InfoRow(icon: Icons.badge_outlined, label: 'الرقم الأكاديمي', value: user.academicNumber ?? '-'),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(46, 0, 46, 8),
+                  child: AppText('رقم ثابت من الجامعة ولا يمكن تعديله', style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
                 ),
                 if (user.studentCode != null) InfoRow(icon: Icons.code_outlined, label: 'الكود', value: user.studentCode!),
                 if (user.jobTitle != null) InfoRow(icon: Icons.work_outline, label: 'المسمى', value: user.jobTitle!),
