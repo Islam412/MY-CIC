@@ -1,0 +1,264 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../../core/config.dart';
+import '../../core/enums.dart';
+import '../../core/theme.dart';
+import '../../core/translations.dart';
+import '../../services/media_store.dart';
+import '../../state/app_controller.dart';
+import '../common/widgets.dart';
+
+class ProfilePage extends ConsumerWidget {
+  const ProfilePage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(appProvider).currentUser!;
+    final color = AppColors.roleColor(user.role);
+
+    Future<void> pick(String field) async {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1200, maxHeight: 1200);
+      if (picked == null) return;
+      try {
+        final bytes = await picked.readAsBytes();
+        final codec = await ui.instantiateImageCodec(bytes, targetWidth: 760, targetHeight: 760);
+        final frame = await codec.getNextFrame();
+        final encoded = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+        if (encoded == null) throw Exception('تعذر ضغط الصورة');
+        final value = await MediaStore.save('${user.id}_$field', encoded.buffer.asUint8List());
+        final oldValue = field == 'avatar' ? user.avatarBase64 : field == 'front' ? user.cardFrontBase64 : user.cardBackBase64;
+        if (oldValue != value) await MediaStore.delete(oldValue);
+        ref.read(appProvider.notifier).updateUser(user.copyWith(
+              avatarBase64: field == 'avatar' ? value : user.avatarBase64,
+              cardFrontBase64: field == 'front' ? value : user.cardFrontBase64,
+              cardBackBase64: field == 'back' ? value : user.cardBackBase64,
+            ));
+        if (context.mounted) showMessage(context, 'تم حفظ الصورة');
+      } catch (e) {
+        if (context.mounted) showMessage(context, 'تعذر حفظ الصورة: $e', error: true);
+      }
+    }
+
+    Future<void> remove(String field) async {
+      final ok = await confirmAction(context, title: 'حذف الصورة؟', message: 'سيتم حذف الصورة من ملفك الشخصي.');
+      if (!ok) return;
+      await MediaStore.delete(field == 'avatar' ? user.avatarBase64 : field == 'front' ? user.cardFrontBase64 : user.cardBackBase64);
+      ref.read(appProvider.notifier).updateUser(user.copyWith(
+            avatarBase64: field == 'avatar' ? '' : user.avatarBase64,
+            cardFrontBase64: field == 'front' ? '' : user.cardFrontBase64,
+            cardBackBase64: field == 'back' ? '' : user.cardBackBase64,
+          ));
+    }
+
+    Future<void> editNames() async {
+      final arabic = TextEditingController(text: user.name);
+      final english = TextEditingController(text: user.nameEn);
+      final saved = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const AppText('تعديل الاسم'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              AppTextField(label: 'الاسم بالعربية', controller: arabic),
+              AppTextField(label: 'الاسم بالإنجليزية', controller: english),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const AppText('إلغاء')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const AppText('حفظ')),
+          ],
+        ),
+      );
+      if (saved != true) return;
+      final ar = arabic.text.trim();
+      final en = english.text.trim();
+      ref.read(appProvider.notifier).updateUser(user.copyWith(
+            name: ar.isEmpty ? user.name : ar,
+            nameEn: en.isEmpty ? (ar.isEmpty ? user.nameEn : ar) : en,
+          ));
+      if (context.mounted) showMessage(context, 'تم حفظ الاسم');
+    }
+
+    Future<void> editAcademicNumber() async {
+      final controller = TextEditingController(text: user.academicNumber ?? '');
+      final value = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const AppText('تعديل الرقم الأكاديمي'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const AppText('يظهر الرقم الأكاديمي في ملفك الشخصي ويستخدمه كي في الردود.', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              const SizedBox(height: 12),
+              AppTextField(label: 'الرقم الأكاديمي', controller: controller, hint: 'مثال: CI-2024-0142'),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const AppText('إلغاء')),
+            FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: const AppText('حفظ')),
+          ],
+        ),
+      );
+      if (value == null) return;
+      final number = value.isEmpty ? null : value;
+      ref.read(appProvider.notifier).updateUser(user.copyWith(
+            academicNumber: number,
+            studentCode: user.role == AppRole.student ? number : user.studentCode,
+          ));
+      if (context.mounted) showMessage(context, 'تم حفظ الرقم الأكاديمي');
+    }
+
+    Widget imageOrInitials(String? value, double radius) {
+      final placeholder = CircleAvatar(radius: radius, backgroundColor: color, child: AppText(user.initials, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white)));
+      if (value == null || value.isEmpty) return placeholder;
+      return FutureBuilder<Uint8List?>(
+        future: MediaStore.bytes(value),
+        builder: (context, snapshot) {
+          final bytes = snapshot.data;
+          if (bytes == null) return placeholder;
+          return CircleAvatar(radius: radius, backgroundColor: color, backgroundImage: MemoryImage(bytes));
+        },
+      );
+    }
+
+    Widget photoTile({required String title, required String subtitle, required IconData icon, required String? value, required String field}) {
+      final placeholder = Icon(icon, color: color, size: 21);
+      return ListTile(
+        leading: Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
+          clipBehavior: Clip.antiAlias,
+          child: value == null || value.isEmpty
+              ? placeholder
+              : FutureBuilder<Uint8List?>(
+                  future: MediaStore.bytes(value),
+                  builder: (context, snapshot) {
+                    final bytes = snapshot.data;
+                    if (bytes == null) return placeholder;
+                    return Image.memory(bytes, fit: BoxFit.cover, errorBuilder: (_, _, _) => placeholder);
+                  },
+                ),
+        ),
+        title: AppText(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+        subtitle: AppText(value == null || value.isEmpty ? subtitle : 'تم الرفع · اضغط للتغيير', style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(tooltip: 'تغيير', onPressed: () => pick(field), icon: const Icon(Icons.camera_alt_outlined, size: 18)),
+          if (value != null && value.isNotEmpty)
+            IconButton(tooltip: 'حذف', onPressed: () => remove(field), icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.danger)),
+        ]),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              children: [
+                Stack(children: [
+                  imageOrInitials(user.avatarBase64, 42),
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: Material(
+                      color: color,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: IconButton(
+                        padding: const EdgeInsets.all(6),
+                        onPressed: () => pick('avatar'),
+                        icon: const Icon(Icons.camera_alt, size: 15, color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 14),
+                InkWell(
+                  onTap: editNames,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    AppText(userName(user), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                    const SizedBox(width: 8),
+                    const Icon(Icons.edit_outlined, size: 15, color: AppColors.muted),
+                  ]),
+                ),
+                const SizedBox(height: 4),
+                StatusChip(user.role.label, color),
+                const SizedBox(height: 18),
+                const Divider(),
+                InfoRow(icon: Icons.mail_outline, label: 'البريد', value: user.email),
+                InfoRow(icon: Icons.phone_outlined, label: 'الهاتف', value: user.phone),
+                InfoRow(icon: Icons.location_on_outlined, label: 'الفرع', value: user.branch.label),
+                InfoRow(icon: Icons.domain_outlined, label: 'القسم', value: user.department),
+                InkWell(
+                  onTap: editAcademicNumber,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Row(children: [
+                    Expanded(child: InfoRow(icon: Icons.badge_outlined, label: 'الرقم الأكاديمي', value: user.academicNumber ?? '-')),
+                    const Icon(Icons.edit_outlined, size: 16, color: AppColors.muted),
+                  ]),
+                ),
+                if (user.studentCode != null) InfoRow(icon: Icons.code_outlined, label: 'الكود', value: user.studentCode!),
+                if (user.jobTitle != null) InfoRow(icon: Icons.work_outline, label: 'المسمى', value: user.jobTitle!),
+                InfoRow(icon: Icons.calendar_today_outlined, label: 'تاريخ الانضمام', value: AppConfig.date(user.joinedAt)),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 12),
+                child: AppText('الصور والكارنيه', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(height: 6),
+              photoTile(title: 'الصورة الشخصية', subtitle: 'اضغط لإضافة صورة ملفك', icon: Icons.person_outline, value: user.avatarBase64, field: 'avatar'),
+              const Divider(height: 1),
+              photoTile(title: 'وجه الكارنيه', subtitle: 'اضغط لرفع صورة وجه الكارنيه', icon: Icons.credit_card, value: user.cardFrontBase64, field: 'front'),
+              const Divider(height: 1),
+              photoTile(title: 'ظهر الكارنيه', subtitle: 'اضغط لرفع صورة ظهر الكارنيه', icon: Icons.credit_card_off_outlined, value: user.cardBackBase64, field: 'back'),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const AppText('عن التطبيق', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                const AppText(
+                  'منصة موحدة تخدم الطلاب والدكاترة والإدارة والفريق المالي والفريق التقني '
+                  'في فرعي المعهد الكندي بزايد والتجمع. تشمل الجداول والدرجات والامتحانات '
+                  'والملازم والمدفوعات والأخبار والإيمالات الموحدة والمساعد الذكي.',
+                  style: TextStyle(fontSize: 12.5, color: AppColors.muted, height: 1.6),
+                ),
+                const SizedBox(height: 12),
+                Row(children: [
+                  const Icon(Icons.info_outline, size: 16, color: AppColors.blue),
+                  const SizedBox(width: 8),
+                  AppText('الإصدار 1.1.0 · ${AppConfig.appNameEn}', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                ]),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

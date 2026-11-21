@@ -1,0 +1,743 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+
+import '../core/config.dart';
+import '../core/enums.dart';
+import '../data/mock_data.dart';
+import '../data/models.dart';
+import '../services/local_store.dart';
+import '../services/grading_service.dart';
+import '../services/notification_service.dart';
+
+const _uuid = Uuid();
+
+class AppState {
+  final AppUser? currentUser;
+  final List<AppUser> users;
+  final List<Course> courses;
+  final List<ScheduleItem> schedule;
+  final List<StudyMaterial> materials;
+  final List<Exam> exams;
+  final List<ExamSubmission> submissions;
+  final List<Grade> grades;
+  final List<Payment> payments;
+  final List<NewsItem> news;
+  final List<SupportTicket> tickets;
+  final List<EmailTemplate> emailTemplates;
+  final List<SentEmail> sentEmails;
+  final List<AiChatMessage> chat;
+  final List<AppNotification> notifications;
+  final List<Meeting> meetings;
+  final List<LectureVideo> lectureVideos;
+  final List<VideoProgress> videoProgress;
+  final List<Expense> expenses;
+  final List<InstituteAsset> assets;
+  final List<ExpansionPlan> expansionPlans;
+  final List<HousingRecord> housing;
+  final List<ProjectGroup> projectGroups;
+  final List<ProjectMilestone> milestones;
+  final List<GroupMessage> groupMessages;
+  final List<QuizResult> quizResults;
+  final List<DoctorAttendance> doctorAttendance;
+
+  const AppState({
+    this.currentUser,
+    required this.users,
+    required this.courses,
+    required this.schedule,
+    required this.materials,
+    required this.exams,
+    required this.submissions,
+    required this.grades,
+    required this.payments,
+    required this.news,
+    required this.tickets,
+    required this.emailTemplates,
+    required this.sentEmails,
+    required this.chat,
+    required this.notifications,
+    required this.meetings,
+    required this.lectureVideos,
+    required this.videoProgress,
+    required this.expenses,
+    required this.assets,
+    required this.expansionPlans,
+    required this.housing,
+    this.projectGroups = const [],
+    this.milestones = const [],
+    this.groupMessages = const [],
+    this.quizResults = const [],
+    this.doctorAttendance = const [],
+  });
+
+  factory AppState.initial() => AppState(
+        users: MockData.users,
+        courses: MockData.courses,
+        schedule: MockData.schedule,
+        materials: MockData.materials,
+        exams: MockData.exams,
+        submissions: MockData.submissions,
+        grades: MockData.grades,
+        payments: MockData.payments,
+        news: MockData.news,
+        tickets: MockData.tickets,
+        emailTemplates: MockData.emailTemplates,
+        sentEmails: MockData.sentEmails,
+        chat: const [],
+        notifications: const [],
+        meetings: MockData.meetings,
+        lectureVideos: MockData.lectureVideos,
+        videoProgress: MockData.videoProgress,
+        expenses: MockData.expenses,
+        assets: MockData.assets,
+        expansionPlans: MockData.expansionPlans,
+        housing: MockData.housing,
+        projectGroups: MockData.projectGroups,
+        milestones: MockData.projectMilestones,
+        groupMessages: MockData.groupMessages,
+        quizResults: MockData.quizResults,
+        doctorAttendance: MockData.doctorAttendance,
+      );
+}
+
+final appProvider = NotifierProvider<AppController, AppState>(AppController.new);
+
+class AppController extends Notifier<AppState> {
+  static const _kPrefix = 'ci_v1_';
+
+  @override
+  AppState build() {
+    final s = AppState.initial();
+    return AppState(
+      currentUser: _readOne<AppUser>('user', AppUser.fromJson),
+      users: _readList<AppUser>('users', AppUser.fromJson, s.users, seedEmpty: true),
+      courses: _readList<Course>('courses', Course.fromJson, s.courses, seedEmpty: true),
+      schedule: _readList<ScheduleItem>('schedule', ScheduleItem.fromJson, s.schedule, seedEmpty: true),
+      materials: _readList<StudyMaterial>('materials', StudyMaterial.fromJson, s.materials, seedEmpty: true),
+      exams: _readList<Exam>('exams', Exam.fromJson, s.exams, seedEmpty: true),
+      submissions: _readList<ExamSubmission>('submissions', ExamSubmission.fromJson, s.submissions, seedEmpty: true),
+      grades: _readList<Grade>('grades', Grade.fromJson, s.grades, seedEmpty: true),
+      payments: _readList<Payment>('payments', Payment.fromJson, s.payments, seedEmpty: true),
+      news: _readList<NewsItem>('news', NewsItem.fromJson, s.news, seedEmpty: true),
+      tickets: _readList<SupportTicket>('tickets', SupportTicket.fromJson, s.tickets, seedEmpty: true),
+      emailTemplates: _readList<EmailTemplate>('emailTemplates', EmailTemplate.fromJson, s.emailTemplates, seedEmpty: true),
+      sentEmails: _readList<SentEmail>('sentEmails', SentEmail.fromJson, s.sentEmails, seedEmpty: true),
+      chat: _readList<AiChatMessage>('chat', AiChatMessage.fromJson, const []),
+      notifications: _readList<AppNotification>('notifications', AppNotification.fromJson, s.notifications, seedEmpty: true),
+      meetings: _readList<Meeting>('meetings', Meeting.fromJson, s.meetings, seedEmpty: true),
+      lectureVideos: _readList<LectureVideo>('lectureVideos', LectureVideo.fromJson, s.lectureVideos, seedEmpty: true),
+      videoProgress: _readList<VideoProgress>('videoProgress', VideoProgress.fromJson, s.videoProgress, seedEmpty: true),
+      expenses: _readList<Expense>('expenses', Expense.fromJson, s.expenses, seedEmpty: true),
+      assets: _readList<InstituteAsset>('assets', InstituteAsset.fromJson, s.assets, seedEmpty: true),
+      expansionPlans: _readList<ExpansionPlan>('expansionPlans', ExpansionPlan.fromJson, s.expansionPlans, seedEmpty: true),
+      housing: _readList<HousingRecord>('housing', HousingRecord.fromJson, s.housing, seedEmpty: true),
+      projectGroups: _readList<ProjectGroup>('projectGroups', ProjectGroup.fromJson, s.projectGroups, seedEmpty: true),
+      milestones: _readList<ProjectMilestone>('milestones', ProjectMilestone.fromJson, s.milestones, seedEmpty: true),
+      groupMessages: _readList<GroupMessage>('groupMessages', GroupMessage.fromJson, s.groupMessages, seedEmpty: true),
+      quizResults: _readList<QuizResult>('quizResults', QuizResult.fromJson, s.quizResults, seedEmpty: true),
+      doctorAttendance: _readList<DoctorAttendance>('doctorAttendance', DoctorAttendance.fromJson, s.doctorAttendance, seedEmpty: true),
+    );
+  }
+
+  List<T> _readList<T>(String key, T Function(Map<String, dynamic>) fromJson, List<T> fallback, {bool seedEmpty = false}) {
+    final raw = LocalStore.read('$_kPrefix$key');
+    if (raw == null || raw.isEmpty) return fallback;
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      final items = decoded.map((e) => fromJson(Map<String, dynamic>.from(e as Map))).toList();
+      if (items.isEmpty && seedEmpty) return fallback;
+      return items;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  T? _readOne<T>(String key, T Function(Map<String, dynamic>) fromJson) {
+    final raw = LocalStore.read('$_kPrefix$key');
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return fromJson(Map<String, dynamic>.from(jsonDecode(raw) as Map));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _write(String key, Object? value) {
+    try {
+      if (value == null) {
+        LocalStore.clear('$_kPrefix$key');
+        return;
+      }
+      final json = value is List
+          ? jsonEncode(value.map((e) => (e as dynamic).toJson()).toList())
+          : jsonEncode((value as dynamic).toJson());
+      LocalStore.write('$_kPrefix$key', json);
+    } catch (_) {}
+  }
+
+  AppUser? get user => state.currentUser;
+
+  String? login(String email, String password) {
+    final normalized = email.trim().toLowerCase();
+    final found = state.users.firstWhere(
+      (u) => u.email.toLowerCase() == normalized,
+      orElse: () => AppUser(
+        id: '',
+        name: '',
+        email: '',
+        phone: '',
+        role: AppRole.student,
+        branch: Branch.zayed,
+        department: '',
+        joinedAt: DateTime.now(),
+      ),
+    );
+    if (found.id.isEmpty) return 'البريد الإلكتروني غير مسجل في النظام';
+    if (password != (AppConfig.demoPasswords[found.role] ?? '123456')) {
+      return 'كلمة المرور غير صحيحة';
+    }
+    if (!found.active) return 'تم إيقاف هذا الحساب، تواصل مع الإدارة';
+    state = _copy(currentUser: found);
+    _write('user', found);
+    return null;
+  }
+
+  void logout() {
+    state = _copy(clearUser: true, clearChatList: true);
+    _write('user', null);
+  }
+
+  void _commit(AppState next) {
+    state = next;
+    _write('users', next.users);
+    _write('courses', next.courses);
+    _write('schedule', next.schedule);
+    _write('materials', next.materials);
+    _write('exams', next.exams);
+    _write('submissions', next.submissions);
+    _write('grades', next.grades);
+    _write('payments', next.payments);
+    _write('news', next.news);
+    _write('tickets', next.tickets);
+    _write('emailTemplates', next.emailTemplates);
+    _write('sentEmails', next.sentEmails);
+    _write('notifications', next.notifications);
+    _write('meetings', next.meetings);
+    _write('lectureVideos', next.lectureVideos);
+    _write('videoProgress', next.videoProgress);
+    _write('expenses', next.expenses);
+    _write('assets', next.assets);
+    _write('expansionPlans', next.expansionPlans);
+    _write('housing', next.housing);
+    _write('projectGroups', next.projectGroups);
+    _write('milestones', next.milestones);
+    _write('groupMessages', next.groupMessages);
+    _write('quizResults', next.quizResults);
+    _write('doctorAttendance', next.doctorAttendance);
+    _write('chat', next.chat);
+  }
+
+  AppState _copy({
+    AppUser? currentUser,
+    bool clearUser = false,
+    List<AppUser>? users,
+    List<Course>? courses,
+    List<ScheduleItem>? schedule,
+    List<StudyMaterial>? materials,
+    List<Exam>? exams,
+    List<ExamSubmission>? submissions,
+    List<Grade>? grades,
+    List<Payment>? payments,
+    List<NewsItem>? news,
+    List<SupportTicket>? tickets,
+    List<EmailTemplate>? emailTemplates,
+    List<SentEmail>? sentEmails,
+    List<AiChatMessage>? chat,
+    List<AppNotification>? notifications,
+    List<Meeting>? meetings,
+    List<LectureVideo>? lectureVideos,
+    List<VideoProgress>? videoProgress,
+    List<Expense>? expenses,
+    List<InstituteAsset>? assets,
+    List<ExpansionPlan>? expansionPlans,
+    List<HousingRecord>? housing,
+    List<ProjectGroup>? projectGroups,
+    List<ProjectMilestone>? milestones,
+    List<GroupMessage>? groupMessages,
+    List<QuizResult>? quizResults,
+    List<DoctorAttendance>? doctorAttendance,
+    bool clearChatList = false,
+  }) =>
+      AppState(
+        currentUser: clearUser ? null : currentUser ?? state.currentUser,
+        users: users ?? state.users,
+        courses: courses ?? state.courses,
+        schedule: schedule ?? state.schedule,
+        materials: materials ?? state.materials,
+        exams: exams ?? state.exams,
+        submissions: submissions ?? state.submissions,
+        grades: grades ?? state.grades,
+        payments: payments ?? state.payments,
+        news: news ?? state.news,
+        tickets: tickets ?? state.tickets,
+        emailTemplates: emailTemplates ?? state.emailTemplates,
+        sentEmails: sentEmails ?? state.sentEmails,
+        chat: clearChatList ? const [] : chat ?? state.chat,
+        notifications: notifications ?? state.notifications,
+        meetings: meetings ?? state.meetings,
+        lectureVideos: lectureVideos ?? state.lectureVideos,
+        videoProgress: videoProgress ?? state.videoProgress,
+        expenses: expenses ?? state.expenses,
+        assets: assets ?? state.assets,
+        expansionPlans: expansionPlans ?? state.expansionPlans,
+        housing: housing ?? state.housing,
+        projectGroups: projectGroups ?? state.projectGroups,
+        milestones: milestones ?? state.milestones,
+        groupMessages: groupMessages ?? state.groupMessages,
+        quizResults: quizResults ?? state.quizResults,
+        doctorAttendance: doctorAttendance ?? state.doctorAttendance,
+      );
+
+
+  void notify(
+    String title,
+    String body,
+    AppNotificationType type, {
+    String? targetUserId,
+    AppRole? targetRole,
+  }) {
+    final item = AppNotification(
+      id: _uuid.v4(),
+      title: title,
+      body: body,
+      type: type,
+      createdAt: DateTime.now(),
+      targetUserId: targetUserId,
+      targetRole: targetRole,
+    );
+    state = _copy(notifications: [item, ...state.notifications]);
+    _write('notifications', state.notifications);
+    NotificationService.instance.show(
+      id: DateTime.now().millisecondsSinceEpoch.remainder(100000),
+      title: title,
+      body: body,
+      sound: LocalStore.read('sound.notification') ?? 'tone_chime',
+    );
+  }
+
+  void markNotificationRead(String id) => _updateNotifications(
+        state.notifications.map((n) => n.id == id ? n.copyWith(isRead: true) : n).toList(),
+      );
+
+  void markAllNotificationsRead() => _updateNotifications(
+        state.notifications.map((n) => n.copyWith(isRead: true)).toList(),
+      );
+
+  void clearNotifications() => _updateNotifications(const []);
+
+  void _updateNotifications(List<AppNotification> items) {
+    state = _copy(notifications: items);
+    _write('notifications', items);
+  }
+
+  List<AppNotification> notificationsFor(AppUser user) => state.notifications
+      .where((n) => n.targetUserId == null || n.targetUserId == user.id)
+      .where((n) => n.targetRole == null || n.targetRole == user.role)
+      .toList();
+
+  int unreadCount(AppUser user) => notificationsFor(user).where((n) => !n.isRead).length;
+
+  void addExam(Exam exam) {
+    _commit(_copy(exams: [...state.exams, exam]));
+    notify('امتحان جديد', 'تم إنشاء امتحان: ${exam.title}', AppNotificationType.academic, targetRole: AppRole.student);
+  }
+
+  void updateExam(Exam exam) {
+    _commit(_copy(exams: state.exams.map((e) => e.id == exam.id ? exam : e).toList()));
+    notify('تحديث امتحان', 'تم تحديث: ${exam.title} · ${exam.status.label}', AppNotificationType.academic, targetRole: AppRole.student);
+  }
+
+  void deleteExam(String id) {
+    _commit(_copy(exams: state.exams.where((e) => e.id != id).toList()));
+    notify('حذف امتحان', 'تم حذف امتحان من النظام', AppNotificationType.academic, targetRole: AppRole.student);
+  }
+
+  void addMaterial(StudyMaterial material) {
+    _commit(_copy(materials: [...state.materials, material]));
+    notify('ملزمة جديدة', 'تم رفع: ${material.title}', AppNotificationType.academic);
+  }
+
+  void deleteMaterial(String id) {
+    _commit(_copy(materials: state.materials.where((m) => m.id != id).toList()));
+    notify('حذف ملزمة', 'تم حذف إحدى الملازم', AppNotificationType.academic);
+  }
+
+  void submitExam(String examId, Map<String, String> answers) {
+    final uid = state.currentUser?.id;
+    if (uid == null) return;
+    final exam = state.exams.firstWhere((e) => e.id == examId);
+    final result = GradingService.grade(exam, answers);
+    final fullyAuto = !result.needsReview;
+    final submission = ExamSubmission(
+      id: _uuid.v4(),
+      examId: examId,
+      studentId: uid,
+      answers: answers,
+      submittedAt: DateTime.now(),
+      grade: fullyAuto ? result.autoScore : null,
+      feedback: result.feedback,
+      status: fullyAuto ? SubmissionStatus.graded : SubmissionStatus.submitted,
+      autoGrade: result.autoScore,
+      needsManualReview: result.needsReview,
+    );
+    _commit(_copy(submissions: [...state.submissions, submission]));
+    notify('تم تسليم الامتحان', 'استلمنا إجابتك على: ${exam.title}', AppNotificationType.academic, targetUserId: uid);
+    notify('تسليم جديد', 'تم تسليم إجابة تحتاج مراجعتك', AppNotificationType.academic, targetRole: AppRole.doctor);
+    if (fullyAuto) {
+      _commit(_copy(grades: [
+        ...state.grades,
+        Grade(
+          id: _uuid.v4(),
+          studentId: uid,
+          courseId: exam.courseId,
+          examId: examId,
+          value: result.autoScore,
+          max: exam.totalMarks,
+          term: 'الفصل 2',
+          remark: result.feedback,
+        ),
+      ]));
+    }
+  }
+
+  void gradeSubmission(String id, double grade, String feedback) {
+    final updated = state.submissions.map((s) {
+      if (s.id != id) return s;
+      return s.copyWith(grade: grade, feedback: feedback, status: SubmissionStatus.graded, needsManualReview: false);
+    }).toList();
+    final target = state.submissions.firstWhere((s) => s.id == id);
+    final exam = state.exams.where((e) => e.id == target.examId).cast<Exam?>().firstOrNull;
+    if (exam == null) return;
+    final gradeRecord = Grade(
+      id: _uuid.v4(),
+      studentId: target.studentId,
+      courseId: exam.courseId,
+      examId: target.examId,
+      value: grade,
+      max: exam.totalMarks,
+      term: 'الفصل 2',
+      remark: feedback,
+    );
+    final existing = state.grades.indexWhere((g) => g.examId == target.examId && g.studentId == target.studentId);
+    final grades = existing == -1
+        ? [...state.grades, gradeRecord]
+        : state.grades.map((g) => g == state.grades[existing] ? gradeRecord : g).toList();
+    _commit(_copy(submissions: updated, grades: grades));
+    notify('تم رصد درجتك', '${target.studentId} · ${grade.toStringAsFixed(0)}/${exam.totalMarks.toStringAsFixed(0)}', AppNotificationType.academic, targetUserId: target.studentId);
+  }
+
+  void addPayment(Payment payment) {
+    _commit(_copy(payments: [...state.payments, payment]));
+    notify('فاتورة جديدة', '${payment.description} · ${payment.amount.toStringAsFixed(0)} ج.م', AppNotificationType.finance, targetUserId: payment.studentId);
+  }
+
+  void updatePayment(String id, PaymentStatus status, {String? method}) {
+    final payments = state.payments.map((p) {
+      if (p.id != id) return p;
+      return p.copyWith(
+        status: status,
+        paidDate: status == PaymentStatus.paid ? DateTime.now() : null,
+        method: method ?? p.method,
+      );
+    }).toList();
+    _commit(_copy(payments: payments));
+    if (status == PaymentStatus.paid) {
+      final target = state.payments.firstWhere((p) => p.id == id);
+      notify('تم تسجيل الدفع', 'تم استلام دفعتك بنجاح', AppNotificationType.finance, targetUserId: target.studentId);
+    }
+  }
+
+  void addNews(NewsItem item) {
+    _commit(_copy(news: [item, ...state.news]));
+    notify('خبر جديد', item.title, AppNotificationType.system);
+  }
+
+  void deleteNews(String id) => _commit(_copy(news: state.news.where((n) => n.id != id).toList()));
+
+  void addTicket(SupportTicket ticket) {
+    _commit(_copy(tickets: [ticket, ...state.tickets]));
+    notify('تذكرة جديدة', ticket.subject, AppNotificationType.ticket, targetRole: AppRole.technical);
+    notify('تم استلام طلبك', 'رقم التذكرة: ${ticket.id.substring(0, 6)}', AppNotificationType.ticket, targetUserId: ticket.createdBy);
+  }
+
+  void updateTicket(String id, TicketStatus status) {
+    final ticket = state.tickets.firstWhere((t) => t.id == id);
+    _commit(_copy(tickets: state.tickets.map((t) => t.id == id ? t.copyWith(status: status) : t).toList()));
+    notify('تحديث التذكرة', '${ticket.subject} · ${status.label}', AppNotificationType.ticket, targetUserId: ticket.createdBy);
+  }
+
+  void replyTicket(String id, String message) {
+    final ticket = state.tickets.firstWhere((t) => t.id == id);
+    _commit(_copy(tickets: state.tickets.map((t) => t.id == id ? t.copyWith(messages: [...t.messages, message], status: TicketStatus.inProgress) : t).toList()));
+    notify('رد على تذكرتك', '${ticket.subject}: $message', AppNotificationType.ticket, targetUserId: ticket.createdBy);
+  }
+
+  void addUser(AppUser user) {
+    _commit(_copy(users: [...state.users, user]));
+    notify('مستخدم جديد', 'انضم ${user.name} إلى المعهد', AppNotificationType.user, targetRole: AppRole.admin);
+  }
+
+  void addUsers(List<AppUser> users) {
+    if (users.isEmpty) return;
+    _commit(_copy(users: [...state.users, ...users]));
+    notify('مستخدمون جدد', 'تمت إضافة ${users.length} حساب جديد', AppNotificationType.user, targetRole: AppRole.admin);
+  }
+
+  void updateUser(AppUser user) {
+    final users = state.users.map((u) => u.id == user.id ? user : u).toList();
+    final current = state.currentUser?.id == user.id ? user : state.currentUser;
+    state = _copy(currentUser: current, users: users);
+    _write('users', users);
+    if (current != null) _write('user', current);
+  }
+
+  void addEmailTemplate(EmailTemplate template) =>
+      _commit(_copy(emailTemplates: [...state.emailTemplates, template]));
+
+  void deleteEmailTemplate(String id) =>
+      _commit(_copy(emailTemplates: state.emailTemplates.where((t) => t.id != id).toList()));
+
+  void sendEmail(String to, String subject, String body) {
+    final sender = state.currentUser?.id ?? 'system';
+    _commit(_copy(sentEmails: [
+      SentEmail(id: _uuid.v4(), to: to, subject: subject, body: body, sentAt: DateTime.now(), sentBy: sender),
+      ...state.sentEmails,
+    ]));
+  }
+
+  void addChatMessage(AiChatMessage message) {
+    state = _copy(chat: [...state.chat, message]);
+    _write('chat', state.chat);
+  }
+
+  void clearChat() {
+    state = _copy(clearChatList: true);
+    _write('chat', const []);
+  }
+
+  void addMeeting(Meeting meeting) {
+    _commit(_copy(meetings: [...state.meetings, meeting]));
+    notify('ميتنج جديد', meeting.title, AppNotificationType.academic, targetRole: AppRole.student);
+  }
+
+  void updateMeeting(Meeting meeting) {
+    _commit(_copy(meetings: state.meetings.map((m) => m.id == meeting.id ? meeting : m).toList()));
+  }
+
+  void deleteMeeting(String id) => _commit(_copy(meetings: state.meetings.where((m) => m.id != id).toList()));
+
+  void addScheduleItem(ScheduleItem item) {
+    _commit(_copy(schedule: [...state.schedule, item]));
+    notify('تحديث الجدول', '${item.dayLabel} · ${item.room}', AppNotificationType.academic, targetRole: AppRole.student);
+  }
+
+  void updateScheduleItem(ScheduleItem item) {
+    _commit(_copy(schedule: state.schedule.map((i) => i.id == item.id ? item : i).toList()));
+  }
+
+  void deleteScheduleItem(String id) => _commit(_copy(schedule: state.schedule.where((i) => i.id != id).toList()));
+
+  void addLecture(LectureVideo video) {
+    _commit(_copy(lectureVideos: [...state.lectureVideos, video]));
+    notify('محاضرة فيديو جديدة', video.title, AppNotificationType.academic, targetRole: AppRole.student);
+  }
+
+  void deleteLecture(String id) {
+    _commit(_copy(
+      lectureVideos: state.lectureVideos.where((v) => v.id != id).toList(),
+      videoProgress: state.videoProgress.where((p) => p.videoId != id).toList(),
+    ));
+  }
+
+  void recordVideoWatch(
+    String videoId, {
+    required int fromSeconds,
+    required int toSeconds,
+    required int realSeconds,
+    double playbackRate = 1,
+    bool completed = false,
+  }) {
+    final uid = state.currentUser?.id;
+    if (uid == null) return;
+    final index = state.videoProgress.indexWhere((p) => p.videoId == videoId && p.studentId == uid);
+    final video = state.lectureVideos.where((v) => v.id == videoId).cast<LectureVideo?>().firstOrNull;
+    final duration = video?.durationSeconds ?? 0;
+    var from = duration > 0 ? fromSeconds.clamp(0, duration) : fromSeconds;
+    var to = duration > 0 ? toSeconds.clamp(0, duration) : toSeconds;
+
+    final expectedAdvance = (realSeconds * playbackRate * 1.6 + 3).round();
+    if (to - from > expectedAdvance) from = to;
+    if (to < from) from = to;
+
+    final previous = index == -1 ? null : state.videoProgress[index];
+    final ranges = _mergeWatchRanges(previous?.ranges ?? const [], from, to);
+    final covered = _watchSecondsFromRanges(ranges, duration);
+    final actual = (previous?.actualSeconds ?? 0) + (realSeconds < 0 ? 0 : realSeconds);
+    final isDone = completed || (duration > 0 && covered >= duration * 0.95);
+
+    final progress = previous == null
+        ? VideoProgress(
+            id: _uuid.v4(),
+            videoId: videoId,
+            studentId: uid,
+            watchedSeconds: covered,
+            lastPositionSeconds: toSeconds,
+            completed: isDone,
+            updatedAt: DateTime.now(),
+            ranges: ranges,
+            actualSeconds: actual,
+          )
+        : previous.copyWith(
+            watchedSeconds: covered,
+            lastPositionSeconds: toSeconds,
+            completed: isDone,
+            ranges: ranges,
+            actualSeconds: actual,
+          );
+    final list = index == -1
+        ? [...state.videoProgress, progress]
+        : state.videoProgress.map((p) => p.id == progress.id ? progress : p).toList();
+    _commit(_copy(videoProgress: list));
+  }
+
+  void updateVideoProgress(String videoId, int positionSeconds, {bool completed = false}) {
+    final existing = progressFor(videoId, state.currentUser?.id ?? '');
+    recordVideoWatch(
+      videoId,
+      fromSeconds: existing?.lastPositionSeconds ?? 0,
+      toSeconds: positionSeconds,
+      realSeconds: 0,
+      completed: completed,
+    );
+  }
+
+  void addExpense(Expense expense) => _commit(_copy(expenses: [...state.expenses, expense]));
+
+  void deleteExpense(String id) => _commit(_copy(expenses: state.expenses.where((e) => e.id != id).toList()));
+
+  void addAsset(InstituteAsset asset) => _commit(_copy(assets: [...state.assets, asset]));
+
+  void updateAsset(InstituteAsset asset) => _commit(_copy(assets: state.assets.map((a) => a.id == asset.id ? asset : a).toList()));
+
+  void deleteAsset(String id) => _commit(_copy(assets: state.assets.where((a) => a.id != id).toList()));
+
+  void addPlan(ExpansionPlan plan) => _commit(_copy(expansionPlans: [...state.expansionPlans, plan]));
+
+  void updatePlan(ExpansionPlan plan) => _commit(_copy(expansionPlans: state.expansionPlans.map((p) => p.id == plan.id ? plan : p).toList()));
+
+  void deletePlan(String id) => _commit(_copy(expansionPlans: state.expansionPlans.where((p) => p.id != id).toList()));
+
+  void addHousing(HousingRecord record) => _commit(_copy(housing: [...state.housing, record]));
+
+  void updateHousing(HousingRecord record) => _commit(_copy(housing: state.housing.map((h) => h.id == record.id ? record : h).toList()));
+
+  void deleteHousing(String id) => _commit(_copy(housing: state.housing.where((h) => h.id != id).toList()));
+
+  void addProjectGroup(ProjectGroup group) {
+    _commit(_copy(projectGroups: [...state.projectGroups, group]));
+    notify('مجموعة مشروع جديدة', 'تم إنشاء مجموعة: ${group.name}', AppNotificationType.academic, targetUserId: group.doctorId);
+    for (final id in group.memberIds) {
+      notify('انضممت لمجموعة مشروع', '${group.name} · ${group.projectTitle}', AppNotificationType.academic, targetUserId: id);
+    }
+  }
+
+  void updateProjectGroup(ProjectGroup group) =>
+      _commit(_copy(projectGroups: state.projectGroups.map((g) => g.id == group.id ? group : g).toList()));
+
+  void deleteProjectGroup(String id) => _commit(_copy(
+        projectGroups: state.projectGroups.where((g) => g.id != id).toList(),
+        milestones: state.milestones.where((m) => m.groupId != id).toList(),
+        groupMessages: state.groupMessages.where((m) => m.groupId != id).toList(),
+      ));
+
+  void addMilestone(ProjectMilestone milestone) {
+    _commit(_copy(milestones: [...state.milestones, milestone]));
+    final group = state.projectGroups.where((g) => g.id == milestone.groupId).cast<ProjectGroup?>().firstOrNull;
+    if (group != null) {
+      for (final id in group.memberIds) {
+        notify('مرحلة جديدة في مشروعك', '${group.name} · ${milestone.title}', AppNotificationType.academic, targetUserId: id);
+      }
+    }
+  }
+
+  void updateMilestone(ProjectMilestone milestone, {String? message, String? targetUserId}) {
+    _commit(_copy(milestones: state.milestones.map((m) => m.id == milestone.id ? milestone : m).toList()));
+    if (message != null && targetUserId != null) {
+      notify('تحديث في مشروعك', message, AppNotificationType.academic, targetUserId: targetUserId);
+    }
+  }
+
+  void deleteMilestone(String id) => _commit(_copy(milestones: state.milestones.where((m) => m.id != id).toList()));
+
+  void addGroupMessage(GroupMessage message) =>
+      _commit(_copy(groupMessages: [...state.groupMessages, message]));
+
+  void addQuizResult(QuizResult result) {
+    _commit(_copy(quizResults: [...state.quizResults, result]));
+    notify('نتيجة كويز جديدة', '${result.title} · ${result.percent.toStringAsFixed(0)}%', AppNotificationType.academic, targetUserId: result.studentId);
+  }
+
+  void updateQuizResult(QuizResult result) =>
+      _commit(_copy(quizResults: state.quizResults.map((q) => q.id == result.id ? result : q).toList()));
+
+  void deleteQuizResult(String id) =>
+      _commit(_copy(quizResults: state.quizResults.where((q) => q.id != id).toList()));
+
+  void addDoctorAttendance(DoctorAttendance record) =>
+      _commit(_copy(doctorAttendance: [...state.doctorAttendance, record]));
+
+  void updateDoctorAttendance(DoctorAttendance record) =>
+      _commit(_copy(doctorAttendance: state.doctorAttendance.map((a) => a.id == record.id ? record : a).toList()));
+
+  void deleteDoctorAttendance(String id) =>
+      _commit(_copy(doctorAttendance: state.doctorAttendance.where((a) => a.id != id).toList()));
+
+  VideoProgress? progressFor(String videoId, String studentId) => state.videoProgress
+      .where((p) => p.videoId == videoId && p.studentId == studentId)
+      .cast<VideoProgress?>()
+      .firstOrNull;
+
+}
+
+String newId() => _uuid.v4();
+
+List<List<int>> _mergeWatchRanges(List<List<int>> existing, int from, int to) {
+  final ranges = existing.map((r) => List<int>.from(r)).toList();
+  if (to > from) ranges.add([from, to]);
+  if (ranges.isEmpty) return const [];
+  ranges.sort((a, b) => a[0].compareTo(b[0]));
+  final merged = <List<int>>[
+    [ranges.first[0], ranges.first[1]],
+  ];
+  for (var i = 1; i < ranges.length; i++) {
+    final last = merged.last;
+    if (ranges[i][0] <= last[1]) {
+      if (ranges[i][1] > last[1]) last[1] = ranges[i][1];
+    } else {
+      merged.add(List<int>.from(ranges[i]));
+    }
+  }
+  return merged;
+}
+
+int _watchSecondsFromRanges(List<List<int>> ranges, int duration) {
+  var total = 0;
+  for (final range in ranges) {
+    final start = range[0].clamp(0, duration);
+    final end = range[1].clamp(0, duration);
+    if (end > start) total += end - start;
+  }
+  return total;
+}
