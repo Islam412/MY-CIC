@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/translations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -95,6 +96,24 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
                     title: AppText(userName(u), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
                     subtitle: AppText('${u.email} · ${u.branch.label} · ${u.academicNumber ?? u.jobTitle ?? u.role.label}'),
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      IconButton(
+                        tooltip: 'نسخ الحساب الجامعي',
+                        onPressed: () async {
+                          await Clipboard.setData(ClipboardData(text: u.email));
+                          if (context.mounted) showMessage(context, 'تم نسخ الحساب الجامعي');
+                        },
+                        icon: const Icon(Icons.alternate_email, size: 18, color: AppColors.muted),
+                      ),
+                      IconButton(
+                        tooltip: 'نسخ الرقم الأكاديمي',
+                        onPressed: u.academicNumber == null
+                            ? null
+                            : () async {
+                                await Clipboard.setData(ClipboardData(text: u.academicNumber!));
+                                if (context.mounted) showMessage(context, 'تم نسخ الرقم الأكاديمي');
+                              },
+                        icon: const Icon(Icons.copy_outlined, size: 18, color: AppColors.muted),
+                      ),
                       StatusChip(u.active ? 'نشط' : 'موقوف', u.active ? AppColors.success : AppColors.danger),
                       if (canChangeRole)
                         PopupMenuButton<AppRole>(

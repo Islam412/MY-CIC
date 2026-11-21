@@ -7,7 +7,11 @@
 	<key>NSCameraUsageDescription</key>
 	<string>يُستخدم الكاميرا للانضمام إلى ميتنجات المعهد</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>يُستخدم الميكروفون للتحدث داخل ميتنجات المعهد</string>
+	<string>يُستخدم الميكروفون للتحدث داخل ميتنجات المعهد وتسجيل الصوت</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>يُستخدم معرض الصور لإرفاق الصور والفيديو في محادثة كي</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>يُستخدم معرض الصور لحفظ الصور والفيديو المرفقة</string>
 	<key>CFBundleAllowMixedLocalizations</key>
 	<true/>
 	<key>CFBundleLocalizations</key>

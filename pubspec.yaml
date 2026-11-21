@@ -1,7 +1,7 @@
 name: canadian_institute_app
 description: "Canadian Institute Egypt - unified mobile platform for students, doctors, admin, finance and technical teams."
 publish_to: 'none'
-version: 1.2.0+4
+version: 1.2.0+6
 
 environment:
   sdk: ^3.13.1

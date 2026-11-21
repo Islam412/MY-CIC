@@ -1,7 +1,7 @@
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -85,6 +85,12 @@ class ProfilePage extends ConsumerWidget {
       if (context.mounted) showMessage(context, 'تم حفظ الاسم');
     }
 
+    Future<void> copyValue(String value, String label) async {
+      if (value.isEmpty || value == '-') return;
+      await Clipboard.setData(ClipboardData(text: value));
+      if (context.mounted) showMessage(context, 'تم نسخ $label');
+    }
+
     Widget imageOrInitials(String? value, double radius) {
       final placeholder = CircleAvatar(radius: radius, backgroundColor: color, child: AppText(user.initials, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white)));
       if (value == null || value.isEmpty) return placeholder;
@@ -166,16 +172,45 @@ class ProfilePage extends ConsumerWidget {
                 StatusChip(user.role.label, color),
                 const SizedBox(height: 18),
                 const Divider(),
-                InfoRow(icon: Icons.mail_outline, label: 'البريد', value: user.email),
-                InfoRow(icon: Icons.phone_outlined, label: 'الهاتف', value: user.phone),
+                Row(children: [
+                  Expanded(child: InfoRow(icon: Icons.mail_outline, label: 'البريد', value: user.email)),
+                  IconButton(
+                    tooltip: 'نسخ الحساب الجامعي',
+                    onPressed: () => copyValue(user.email, 'الحساب الجامعي'),
+                    icon: const Icon(Icons.alternate_email, size: 18, color: AppColors.muted),
+                  ),
+                ]),
+                Row(children: [
+                  Expanded(child: InfoRow(icon: Icons.phone_outlined, label: 'الهاتف', value: user.phone)),
+                  IconButton(
+                    tooltip: 'نسخ الهاتف',
+                    onPressed: () => copyValue(user.phone, 'الهاتف'),
+                    icon: const Icon(Icons.copy_outlined, size: 18, color: AppColors.muted),
+                  ),
+                ]),
                 InfoRow(icon: Icons.location_on_outlined, label: 'الفرع', value: user.branch.label),
                 InfoRow(icon: Icons.domain_outlined, label: 'القسم', value: user.department),
-                InfoRow(icon: Icons.badge_outlined, label: 'الرقم الأكاديمي', value: user.academicNumber ?? '-'),
+                Row(children: [
+                  Expanded(child: InfoRow(icon: Icons.badge_outlined, label: 'الرقم الأكاديمي', value: user.academicNumber ?? '-')),
+                  IconButton(
+                    tooltip: 'نسخ الرقم الأكاديمي',
+                    onPressed: () => copyValue(user.academicNumber ?? '', 'الرقم الأكاديمي'),
+                    icon: const Icon(Icons.copy_outlined, size: 18, color: AppColors.muted),
+                  ),
+                ]),
                 const Padding(
                   padding: EdgeInsets.fromLTRB(46, 0, 46, 8),
                   child: AppText('رقم ثابت من الجامعة ولا يمكن تعديله', style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
                 ),
-                if (user.studentCode != null) InfoRow(icon: Icons.code_outlined, label: 'الكود', value: user.studentCode!),
+                if (user.studentCode != null)
+                  Row(children: [
+                    Expanded(child: InfoRow(icon: Icons.code_outlined, label: 'الكود', value: user.studentCode!)),
+                    IconButton(
+                      tooltip: 'نسخ الكود',
+                      onPressed: () => copyValue(user.studentCode!, 'الكود'),
+                      icon: const Icon(Icons.copy_outlined, size: 18, color: AppColors.muted),
+                    ),
+                  ]),
                 if (user.jobTitle != null) InfoRow(icon: Icons.work_outline, label: 'المسمى', value: user.jobTitle!),
                 InfoRow(icon: Icons.calendar_today_outlined, label: 'تاريخ الانضمام', value: AppConfig.date(user.joinedAt)),
               ],
