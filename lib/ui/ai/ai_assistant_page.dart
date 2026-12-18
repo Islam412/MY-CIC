@@ -130,8 +130,22 @@ class _AiAssistantPageState extends ConsumerState<AiAssistantPage> with TickerPr
       final id = newId();
       controller.addChatMessage(AiChatMessage(id: id, text: reply.text, isUser: false, at: DateTime.now(), mode: reply.mode));
       _scrollToEnd();
+      if (reply.fallback && (reply.error ?? '').trim().isNotEmpty) {
+        _toast(reply.error!);
+      }
       if (ref.read(autoSpeakProvider)) await _speak(reply.text, id);
     } catch (_) {
+      if (!mounted) return;
+      controller.addChatMessage(AiChatMessage(
+        id: newId(),
+        text: appLocale.value.languageCode == 'ar'
+            ? 'تعذر الاتصال بالمساعد الآن. جرّب مرة أخرى أو غيّر المزود من الإعدادات.'
+            : 'Could not reach the assistant right now. Try again or switch provider from settings.',
+        isUser: false,
+        at: DateTime.now(),
+        mode: AiMode.local,
+      ));
+      _scrollToEnd();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -433,104 +447,14 @@ class _AiAssistantPageState extends ConsumerState<AiAssistantPage> with TickerPr
   }
 
   void _showAiSettings() {
-    var provider = ref.read(aiProviderProvider);
-    final keyController = TextEditingController(text: ref.read(aiKeyProvider));
-    final baseController = TextEditingController(text: ref.read(aiBaseUrlProvider));
-    final modelController = TextEditingController(text: ref.read(aiModelProvider));
-    var obscure = true;
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (context) => Padding(
-        padding: EdgeInsets.fromLTRB(22, 6, 22, MediaQuery.of(context).viewInsets.bottom + 24),
-        child: StatefulBuilder(
-          builder: (context, setLocal) => SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: context.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
-                  child: Icon(Icons.bolt_outlined, color: context.primary),
-                ),
-                const SizedBox(width: 12),
-                AppText(tx('ربط كي بأي ذكاء مجاني'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-              ]),
-              const SizedBox(height: 14),
-              AppText(tx('المزود'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              DropdownButtonFormField<String>(
-                initialValue: provider,
-                items: [
-                  for (final entry in AppConfig.aiProviders.entries)
-                    DropdownMenuItem(value: entry.key, child: AppText(tx(entry.value['label'] ?? entry.key))),
-                ],
-                onChanged: (value) {
-                  final next = value ?? AppConfig.defaultAiProvider;
-                  setLocal(() {
-                    provider = next;
-                    baseController.text = AppConfig.aiProviders[next]?['baseUrl'] ?? '';
-                    modelController.text = AppConfig.aiProviders[next]?['model'] ?? AppConfig.geminiModel;
-                  });
-                },
-              ),
-              const SizedBox(height: 12),
-              AppText(tx('مفتاح API المجاني'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              TextField(
-                controller: keyController,
-                obscureText: obscure,
-                decoration: InputDecoration(
-                  hintText: tx('الصق المفتاح هنا'),
-                  prefixIcon: const Icon(Icons.key_outlined),
-                  suffixIcon: IconButton(
-                    icon: Icon(obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                    onPressed: () => setLocal(() => obscure = !obscure),
-                  ),
-                ),
-              ),
-              if (provider != 'gemini') ...[
-                const SizedBox(height: 12),
-                AppText(tx('رابط الـ API'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: baseController,
-                  decoration: const InputDecoration(hintText: 'https://api.provider.com/v1', prefixIcon: Icon(Icons.link_outlined)),
-                ),
-              ],
-              const SizedBox(height: 12),
-              AppText(tx('اسم الموديل'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              TextField(
-                controller: modelController,
-                decoration: const InputDecoration(prefixIcon: Icon(Icons.memory_outlined)),
-              ),
-              const SizedBox(height: 8),
-              AppText(
-                tx('اترك المفتاح فارغاً لاستخدام الوضع المحلي المجاني بدون إنترنت. أي مزود متوافق مع OpenAI يعمل هنا.'),
-                style: const TextStyle(fontSize: 11, color: AppColors.muted),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: () {
-                    setAiProvider(ref, provider);
-                    setAiKey(ref, keyController.text);
-                    setAiBaseUrl(ref, baseController.text);
-                    setAiModel(ref, modelController.text);
-                    Navigator.pop(context);
-                  },
-                  icon: const Icon(Icons.check_circle_outline, size: 18),
-                  label: AppText(tx('حفظ')),
-                ),
-              ),
-            ]),
-          ),
-        ),
-      ),
+      builder: (_) => const _AiSettingsSheet(),
     );
   }
 
@@ -542,7 +466,21 @@ class _AiAssistantPageState extends ConsumerState<AiAssistantPage> with TickerPr
     final persona = ref.watch(personaProvider);
     final autoSpeak = ref.watch(autoSpeakProvider);
     final lang = appLocale.value.languageCode;
-    final online = ref.watch(geminiKeyProvider).trim().isNotEmpty;
+    final provider = ref.watch(aiProviderProvider);
+    final apiKey = ref.watch(aiKeyProvider).trim();
+    final providerLabel = tx(AppConfig.aiProviders[provider]?['label'] ?? provider);
+    final isFree = provider == 'free';
+    final isLocal = provider == 'local';
+    final ready = isFree || isLocal || apiKey.isNotEmpty;
+    final statusText = isLocal
+        ? tx('وضع محلي بدون إنترنت')
+        : isFree
+            ? tx('ذكاء اصطناعي مجاني متصل')
+            : !ready
+                ? tx('أضف مفتاح API للتفعيل')
+                : provider == 'gemini'
+                    ? tx('متصل بـ Gemini')
+                    : '${tx('متصل بـ')} $providerLabel';
     ref.listen(aiFocusRequestProvider, (_, _) {
       _focus.requestFocus();
       _scrollToEnd();
@@ -572,9 +510,9 @@ class _AiAssistantPageState extends ConsumerState<AiAssistantPage> with TickerPr
             ),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const AppText('كي ✨', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              const AppText('كي', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
               AppText(
-                '${persona.label(lang)} · ${role.label} · ${online ? tx('متصل بـ Gemini') : tx('وضع محلي مجاني')}',
+                '${persona.label(lang)} · ${role.label} · $statusText',
                 style: TextStyle(fontSize: 10.5, color: context.onSurfaceColor.withValues(alpha: 0.6)),
               ),
             ])),
@@ -610,7 +548,8 @@ class _AiAssistantPageState extends ConsumerState<AiAssistantPage> with TickerPr
               ...aiPersonas.map((item) => Padding(
                     padding: const EdgeInsetsDirectional.only(start: 6),
                     child: ChoiceChip(
-                      label: AppText('${item.icon} ${item.label(lang)}', style: const TextStyle(fontSize: 10.5)),
+                      avatar: Icon(_personaIcon(item.id), size: 15, color: item.id == persona.id ? context.primary : AppColors.muted),
+                      label: AppText(item.label(lang), style: const TextStyle(fontSize: 10.5)),
                       selected: item.id == persona.id,
                       onSelected: (_) => setPersona(ref, item),
                       side: BorderSide(color: item.id == persona.id ? context.primary : Theme.of(context).dividerColor),
@@ -619,15 +558,45 @@ class _AiAssistantPageState extends ConsumerState<AiAssistantPage> with TickerPr
             ]),
           ),
         ),
-        if (!online)
+        if (!ready)
           Container(
             margin: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
             decoration: BoxDecoration(color: AppColors.warning.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12)),
-            child: const AppText(
-              'كي بيشتغل دلوقتي بالردود المحلية المجانية. أضف مفتاح Gemini في AppConfig لتفعيل الردود الذكية المتقدمة.',
-              style: TextStyle(fontSize: 10.5, color: AppColors.warning),
-            ),
+            child: Row(children: [
+              const Icon(Icons.key_outlined, size: 16, color: AppColors.warning),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: AppText(
+                  'أضف مفتاح API من الإعدادات لتشغيل الردود الحقيقية عبر المزود المختار.',
+                  style: TextStyle(fontSize: 10.5, color: AppColors.warning, height: 1.35),
+                ),
+              ),
+              TextButton(
+                onPressed: _showAiSettings,
+                child: AppText(tx('ربط الآن'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+              ),
+            ]),
+          )
+        else if (isLocal)
+          Container(
+            margin: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+            padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+            decoration: BoxDecoration(color: context.primary.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(12)),
+            child: Row(children: [
+              Icon(Icons.smartphone_outlined, size: 16, color: context.primary),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: AppText(
+                  'المساعد شغال محلياً بدون إنترنت.',
+                  style: TextStyle(fontSize: 10.5, color: AppColors.muted, height: 1.35),
+                ),
+              ),
+              TextButton(
+                onPressed: _showAiSettings,
+                child: AppText(tx('فتح الإعدادات'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+              ),
+            ]),
           ),
         Expanded(
           child: messages.isEmpty
@@ -885,3 +854,283 @@ class _TypingIndicator extends StatelessWidget {
     );
   }
 }
+
+class _AiSettingsSheet extends ConsumerStatefulWidget {
+  const _AiSettingsSheet();
+
+  @override
+  ConsumerState<_AiSettingsSheet> createState() => _AiSettingsSheetState();
+}
+
+class _AiSettingsSheetState extends ConsumerState<_AiSettingsSheet> {
+  late String _provider;
+  late final TextEditingController _keyController;
+  late final TextEditingController _baseController;
+  late final TextEditingController _modelController;
+  bool _obscure = true;
+  bool _testing = false;
+  String? _testError;
+  String? _testOk;
+
+  @override
+  void initState() {
+    super.initState();
+    final saved = ref.read(aiProviderProvider);
+    _provider = AppConfig.aiProviders.containsKey(saved) ? saved : AppConfig.defaultAiProvider;
+    _keyController = TextEditingController(text: ref.read(aiKeyProvider));
+    _baseController = TextEditingController(text: ref.read(aiBaseUrlProvider));
+    _modelController = TextEditingController(text: ref.read(aiModelProvider));
+  }
+
+  @override
+  void dispose() {
+    _keyController.dispose();
+    _baseController.dispose();
+    _modelController.dispose();
+    super.dispose();
+  }
+
+  bool get _isFree => _provider == 'free';
+  bool get _isLocal => _provider == 'local';
+
+  void _selectProvider(String next) {
+    final preset = AppConfig.aiProviders[next] ?? const <String, String>{};
+    setState(() {
+      _provider = next;
+      _baseController.text = preset['baseUrl'] ?? '';
+      final model = preset['model'] ?? '';
+      _modelController.text = model.isEmpty ? AppConfig.geminiModel : model;
+      _testError = null;
+      _testOk = null;
+    });
+  }
+
+  Future<void> _testConnection() async {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _testing = true;
+      _testError = null;
+      _testOk = null;
+    });
+    final error = await AiService.instance.testConnection(
+      provider: _provider,
+      apiKey: _keyController.text,
+      baseUrl: _baseController.text,
+      model: _modelController.text,
+    );
+    if (!mounted) return;
+    setState(() {
+      _testing = false;
+      _testError = error;
+      _testOk = error == null ? 'الاتصال ناجح — المزود جاهز للرد' : null;
+    });
+  }
+
+  void _save() {
+    final messenger = ScaffoldMessenger.of(context);
+    setAiProvider(ref, _provider);
+    if (!_isFree && !_isLocal) {
+      setAiKey(ref, _keyController.text);
+      setAiBaseUrl(ref, _baseController.text);
+      setAiModel(ref, _modelController.text);
+    }
+    Navigator.pop(context);
+    messenger.showSnackBar(const SnackBar(content: AppText('تم حفظ إعدادات الذكاء الاصطناعي')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = context.primary;
+    final needsKey = !_isFree && !_isLocal;
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, bottomInset + 20),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(color: primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(13)),
+                child: Icon(Icons.bolt_outlined, color: primary, size: 20),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppText('ربط كي بأي ذكاء مجاني', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                    AppText('اختر مزوداً واضغط اختبار الاتصال للتأكد من أنه يعمل', style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                  ],
+                ),
+              ),
+            ]),
+            const SizedBox(height: 14),
+            const AppText('المزود', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            DropdownButtonFormField<String>(
+              key: ValueKey('provider-$_provider'),
+              initialValue: _provider,
+              isExpanded: true,
+              items: [
+                for (final entry in AppConfig.aiProviders.entries)
+                  DropdownMenuItem(
+                    value: entry.key,
+                    child: AppText(entry.value['label'] ?? entry.key, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
+                  ),
+              ],
+              onChanged: (value) {
+                if (value != null) _selectProvider(value);
+              },
+            ),
+            const SizedBox(height: 12),
+            if (_isFree)
+              _infoBox(
+                context,
+                icon: Icons.auto_awesome_outlined,
+                color: AppColors.doctor,
+                title: 'ذكاء اصطناعي مجاني فوري (بدون مفتاح)',
+                body: 'يعمل مباشرة بدون مفتاح API، ويستخدم أكثر من خدمة مجانية بالترتيب ومع أول فشل يرجع للرد المحلي تلقائياً.',
+              )
+            else if (_isLocal)
+              _infoBox(
+                context,
+                icon: Icons.smartphone_outlined,
+                color: AppColors.muted,
+                title: 'وضع محلي بدون إنترنت',
+                body: 'المساعد شغال محلياً بدون إنترنت.',
+              )
+            else ...[
+              const AppText('مفتاح API المجاني', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              TextField(
+                controller: _keyController,
+                obscureText: _obscure,
+                decoration: InputDecoration(
+                  hintText: tx('الصق المفتاح هنا'),
+                  prefixIcon: const Icon(Icons.key_outlined, size: 19),
+                  suffixIcon: IconButton(
+                    tooltip: _obscure ? tx('إظهار المفتاح') : tx('إخفاء المفتاح'),
+                    icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 19),
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                  ),
+                ),
+              ),
+              if (_provider != 'gemini') ...[
+                const SizedBox(height: 12),
+                const AppText('رابط الـ API', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: _baseController,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(hintText: 'https://api.provider.com/v1', prefixIcon: Icon(Icons.link_outlined, size: 19)),
+                ),
+                const SizedBox(height: 6),
+                const AppText('أدخل رابط الـ API واسم الموديل للمزود المخصص', style: TextStyle(fontSize: 10, color: AppColors.muted)),
+              ],
+              const SizedBox(height: 12),
+              const AppText('اسم الموديل', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              TextField(
+                controller: _modelController,
+                decoration: const InputDecoration(prefixIcon: Icon(Icons.memory_outlined, size: 19)),
+              ),
+            ],
+            if (_testOk != null || _testError != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: (_testOk != null ? AppColors.success : AppColors.danger).withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(children: [
+                  Icon(
+                    _testOk != null ? Icons.check_circle_outline : Icons.error_outline,
+                    size: 17,
+                    color: _testOk != null ? AppColors.success : AppColors.danger,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: AppText(
+                      _testOk ?? _testError!,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: _testOk != null ? AppColors.success : AppColors.danger,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ]),
+              ),
+            ],
+            const SizedBox(height: 14),
+            Row(children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _testing ? null : _testConnection,
+                  icon: _testing
+                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.wifi_tethering_outlined, size: 17),
+                  label: AppText(tx(_testing ? 'جاري اختبار الاتصال...' : 'اختبار الاتصال'), style: const TextStyle(fontSize: 12)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _testing ? null : _save,
+                  icon: const Icon(Icons.check_circle_outline, size: 17),
+                  label: const AppText('حفظ الإعدادات', style: TextStyle(fontSize: 12)),
+                ),
+              ),
+            ]),
+            if (needsKey && !_isFree && !_isLocal) ...[
+              const SizedBox(height: 8),
+              const AppText(
+                'المفتاح يُحفظ محلياً على جهازك فقط ولا يُرسل لأي طرف غير المزود المختار.',
+                style: TextStyle(fontSize: 10, color: AppColors.muted, height: 1.4),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _infoBox(BuildContext context, {required IconData icon, required Color color, required String title, required String body}) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.18)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Icon(icon, size: 17, color: color),
+            const SizedBox(width: 8),
+            Expanded(child: AppText(title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: color))),
+          ]),
+          const SizedBox(height: 6),
+          AppText(body, style: TextStyle(fontSize: 10.5, color: context.onSurfaceColor.withValues(alpha: 0.72), height: 1.45)),
+        ],
+      ),
+    );
+  }
+}
+
+
+IconData _personaIcon(String id) => switch (id) {
+      'doctor' => Icons.school_outlined,
+      'study' => Icons.menu_book_outlined,
+      'career' => Icons.rocket_launch_outlined,
+      'strict' => Icons.search_rounded,
+      _ => Icons.auto_awesome_outlined,
+    };

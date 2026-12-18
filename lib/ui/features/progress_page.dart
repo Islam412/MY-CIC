@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/enums.dart';
+import '../../core/locale_controller.dart';
 import '../../core/theme.dart';
 import '../../core/translations.dart';
 import '../../state/app_controller.dart';
@@ -98,6 +99,7 @@ class StudentProgressOverviewPage extends ConsumerWidget {
   String _duration(int seconds) {
     final h = seconds ~/ 3600;
     final m = (seconds % 3600) ~/ 60;
+    if (appLocale.value.languageCode == 'en') return h > 0 ? '${h}h ${m}m' : '${m}m';
     return h > 0 ? '$hس $mد' : '$mد';
   }
 }

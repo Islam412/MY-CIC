@@ -3,11 +3,13 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
-import '../core/config.dart';
 import '../core/enums.dart';
+import '../core/permissions.dart';
+import '../core/system_tables.dart';
 import '../data/mock_data.dart';
 import '../data/models.dart';
 import '../services/academic_number_service.dart';
+import '../services/auth_service.dart';
 import '../services/local_store.dart';
 import '../services/grading_service.dart';
 import '../services/notification_service.dart';
@@ -42,6 +44,10 @@ class AppState {
   final List<GroupMessage> groupMessages;
   final List<QuizResult> quizResults;
   final List<DoctorAttendance> doctorAttendance;
+  final List<PermissionGroup> permissionGroups;
+  final List<Enrollment> enrollments;
+  final List<StudentAttendance> studentAttendance;
+  final List<AuditLogEntry> auditLog;
 
   const AppState({
     this.currentUser,
@@ -71,6 +77,10 @@ class AppState {
     this.groupMessages = const [],
     this.quizResults = const [],
     this.doctorAttendance = const [],
+    this.permissionGroups = const [],
+    this.enrollments = const [],
+    this.studentAttendance = const [],
+    this.auditLog = const [],
   });
 
   factory AppState.initial() => AppState(
@@ -100,6 +110,10 @@ class AppState {
         groupMessages: MockData.groupMessages,
         quizResults: MockData.quizResults,
         doctorAttendance: MockData.doctorAttendance,
+        permissionGroups: MockData.permissionGroups,
+        enrollments: MockData.enrollments,
+        studentAttendance: MockData.studentAttendance,
+        auditLog: MockData.auditLog,
       );
 }
 
@@ -112,8 +126,30 @@ class AppController extends Notifier<AppState> {
   AppState build() {
     final s = AppState.initial();
     final storedUser = _readOne<AppUser>('user', AppUser.fromJson);
-    final users = AcademicNumberService.lockAll(_readList<AppUser>('users', AppUser.fromJson, s.users, seedEmpty: true));
-    final currentUser = storedUser == null ? null : AcademicNumberService.lock(storedUser, AcademicNumberService.numbers(users));
+    final groups = _readList<PermissionGroup>('permissionGroups', PermissionGroup.fromJson, s.permissionGroups, seedEmpty: true);
+    final rawUsers = AcademicNumberService.lockAll(_readList<AppUser>('users', AppUser.fromJson, s.users, seedEmpty: true));
+    var usersChanged = false;
+    final users = rawUsers.map((user) {
+      final migrated = AuthService.ensureCredentials(user);
+      final synced = _syncPermissions(migrated, groups);
+      if (jsonEncode(synced.toJson()) != jsonEncode(user.toJson())) usersChanged = true;
+      return synced;
+    }).toList();
+    // Ensure the owner account is available on devices that already stored
+    // an older seed list before this account was introduced.
+    final ownerSeed = s.users.where((u) => u.id == 'u_admin_owner').cast<AppUser?>().firstOrNull;
+    if (ownerSeed != null && !users.any((u) => u.id == ownerSeed.id || u.email.toLowerCase() == ownerSeed.email.toLowerCase())) {
+      final locked = AcademicNumberService.lock(ownerSeed, AcademicNumberService.numbers(users));
+      users.add(_syncPermissions(AuthService.ensureCredentials(locked), groups));
+      usersChanged = true;
+    }
+    if (usersChanged) _write('users', users);
+    AppUser? currentUser;
+    if (storedUser != null) {
+      final storedId = storedUser.id;
+      final match = users.where((u) => u.id == storedId).cast<AppUser?>().firstOrNull;
+      currentUser = match ?? _syncPermissions(AuthService.ensureCredentials(AcademicNumberService.lock(storedUser, AcademicNumberService.numbers(users))), groups);
+    }
     return AppState(
       currentUser: currentUser,
       users: users,
@@ -142,6 +178,10 @@ class AppController extends Notifier<AppState> {
       groupMessages: _readList<GroupMessage>('groupMessages', GroupMessage.fromJson, s.groupMessages, seedEmpty: true),
       quizResults: _readList<QuizResult>('quizResults', QuizResult.fromJson, s.quizResults, seedEmpty: true),
       doctorAttendance: _readList<DoctorAttendance>('doctorAttendance', DoctorAttendance.fromJson, s.doctorAttendance, seedEmpty: true),
+      permissionGroups: groups,
+      enrollments: _readList<Enrollment>('enrollments', Enrollment.fromJson, s.enrollments, seedEmpty: true),
+      studentAttendance: _readList<StudentAttendance>('studentAttendance', StudentAttendance.fromJson, s.studentAttendance, seedEmpty: true),
+      auditLog: _readList<AuditLogEntry>('auditLog', AuditLogEntry.fromJson, s.auditLog),
     );
   }
 
@@ -185,26 +225,23 @@ class AppController extends Notifier<AppState> {
 
   String? login(String email, String password) {
     final normalized = email.trim().toLowerCase();
-    final found = state.users.firstWhere(
-      (u) => u.email.toLowerCase() == normalized,
-      orElse: () => AppUser(
-        id: '',
-        name: '',
-        email: '',
-        phone: '',
-        role: AppRole.student,
-        branch: Branch.zayed,
-        department: '',
-        joinedAt: DateTime.now(),
-      ),
-    );
-    if (found.id.isEmpty) return 'البريد الإلكتروني غير مسجل في النظام';
-    if (password != (AppConfig.demoPasswords[found.role] ?? '123456')) {
-      return 'كلمة المرور غير صحيحة';
-    }
+    final found = state.users
+        .where((u) => u.email.toLowerCase() == normalized)
+        .cast<AppUser?>()
+        .firstOrNull;
+    if (found == null) return 'البريد الإلكتروني غير مسجل في النظام';
     if (!found.active) return 'تم إيقاف هذا الحساب، تواصل مع الإدارة';
-    state = _copy(currentUser: found);
-    _write('user', found);
+    if (!AuthService.verify(found, password)) return 'كلمة المرور غير صحيحة';
+    var user = found;
+    if ((user.passwordHash ?? '').isEmpty) {
+      user = AuthService.ensureCredentials(user);
+      final users = state.users.map((u) => u.id == user.id ? user : u).toList();
+      state = _copy(currentUser: user, users: users);
+      _write('users', users);
+    } else {
+      state = _copy(currentUser: user);
+    }
+    _write('user', user);
     return null;
   }
 
@@ -213,9 +250,162 @@ class AppController extends Notifier<AppState> {
     _write('user', null);
   }
 
+  /// Changes the signed-in user's password after verifying the current one.
+  String? changePassword(String userId, String currentPassword, String newPassword) {
+    final target = state.users.where((u) => u.id == userId).cast<AppUser?>().firstOrNull;
+    if (target == null) return 'المستخدم غير موجود';
+    if (!AuthService.verify(target, currentPassword)) return 'كلمة المرور الحالية غير صحيحة';
+    final validation = AuthService.validatePassword(newPassword);
+    if (validation != null) return validation;
+    if (currentPassword == newPassword) return 'كلمة المرور الجديدة يجب أن تختلف عن الحالية';
+    final updated = AuthService.withPassword(target, newPassword);
+    final users = state.users.map((u) => u.id == userId ? updated : u).toList();
+    final current = state.currentUser?.id == userId ? updated : state.currentUser;
+    state = _copy(users: users, currentUser: current);
+    _write('users', users);
+    if (current != null && current.id == userId) _write('user', current);
+    _audit('تغيير كلمة المرور', 'قام ${target.name} بتغيير كلمة مرور حسابه', actorId: userId);
+    return null;
+  }
+
+  /// Lets an administrator set a temporary password for another account.
+  String? resetPassword(String userId, String newPassword) {
+    final actor = state.currentUser;
+    if (actor == null || !Permissions.can(actor, Permission.manageUsers)) {
+      return 'لا تملك صلاحية إدارة المستخدمين';
+    }
+    final target = state.users.where((u) => u.id == userId).cast<AppUser?>().firstOrNull;
+    if (target == null) return 'المستخدم غير موجود';
+    final validation = AuthService.validatePassword(newPassword);
+    if (validation != null) return validation;
+    final updated = AuthService.withPassword(target, newPassword, mustChangePassword: true);
+    final users = state.users.map((u) => u.id == userId ? updated : u).toList();
+    final current = state.currentUser?.id == userId ? updated : state.currentUser;
+    state = _copy(users: users, currentUser: current);
+    _write('users', users);
+    if (current != null && current.id == userId) _write('user', current);
+    _audit('إعادة تعيين كلمة المرور', 'تم تغيير كلمة مرور ${target.name} بواسطة ${actor.name}');
+    return null;
+  }
+
+  /// Replaces a user's group assignments, direct grants and explicit denies.
+  bool setUserPermissions(
+    String userId, {
+    required List<String> groupIds,
+    required List<String> directPermissions,
+    required List<String> deniedPermissions,
+    List<String>? tableIds,
+  }) {
+    final actor = state.currentUser;
+    if (actor == null || !Permissions.can(actor, Permission.managePermissions)) return false;
+    final target = state.users.where((u) => u.id == userId).cast<AppUser?>().firstOrNull;
+    if (target == null) return false;
+    final validGroups = state.permissionGroups.map((g) => g.id).toSet();
+    final validPermissions = Permission.values.map((p) => p.name).toSet();
+    final next = target.copyWith(
+      permissionGroupIds: groupIds.where(validGroups.contains).toSet().toList(),
+      directPermissions: directPermissions.where(validPermissions.contains).toSet().toList()..sort(),
+      deniedPermissions: deniedPermissions.where(validPermissions.contains).toSet().toList()..sort(),
+      tableIds: tableIds == null ? target.tableIds : Tables.normalizeIds(tableIds),
+    );
+    final synced = _syncPermissions(next, state.permissionGroups);
+    final users = state.users.map((u) => u.id == userId ? synced : u).toList();
+    final current = state.currentUser?.id == userId ? synced : state.currentUser;
+    state = _copy(users: users, currentUser: current);
+    _write('users', users);
+    if (current != null && current.id == userId) _write('user', current);
+    _audit('تعديل صلاحيات مستخدم', 'تم تحديث صلاحيات ${synced.name} (${synced.permissions.length} صلاحية · ${synced.tables.length} جدول/وحدة)');
+    return true;
+  }
+
+  bool savePermissionGroup(PermissionGroup group) {
+    final actor = state.currentUser;
+    if (actor == null || !Permissions.can(actor, Permission.managePermissions)) return false;
+    final valid = Permission.values.map((p) => p.name).toSet();
+    final cleaned = group.copyWith(
+      permissions: group.permissions.where(valid.contains).toSet().toList()..sort(),
+      tableIds: Tables.normalizeIds(group.tableIds),
+      updatedAt: DateTime.now(),
+    );
+    final groups = state.permissionGroups.any((g) => g.id == cleaned.id)
+        ? state.permissionGroups.map((g) => g.id == cleaned.id ? cleaned : g).toList()
+        : [...state.permissionGroups, cleaned];
+    _applyGroups(groups, 'حفظ مجموعة صلاحيات', 'تم حفظ مجموعة «${cleaned.name}» (${cleaned.permissions.length} صلاحية · ${cleaned.tableIds.length} جدول/وحدة)');
+    return true;
+  }
+
+  bool deletePermissionGroup(String id) {
+    final actor = state.currentUser;
+    if (actor == null || !Permissions.can(actor, Permission.managePermissions)) return false;
+    final group = state.permissionGroups.where((g) => g.id == id).cast<PermissionGroup?>().firstOrNull;
+    if (group == null) return false;
+    final groups = state.permissionGroups.where((g) => g.id != id).toList();
+    _applyGroups(groups, 'حذف مجموعة صلاحيات', 'تم حذف مجموعة «${group.name}»');
+    return true;
+  }
+
+  void _applyGroups(List<PermissionGroup> groups, String action, String details) {
+    final users = state.users.map((u) => _syncPermissions(u, groups)).toList();
+    final current = state.currentUser == null
+        ? null
+        : users.where((u) => u.id == state.currentUser!.id).cast<AppUser?>().firstOrNull ?? state.currentUser;
+    state = _copy(permissionGroups: groups, users: users, currentUser: current);
+    _write('permissionGroups', groups);
+    _write('users', users);
+    if (current != null) _write('user', current);
+    _audit(action, details);
+  }
+
+  void addEnrollment(Enrollment enrollment) {
+    if (state.enrollments.any((e) => e.studentId == enrollment.studentId && e.courseId == enrollment.courseId)) return;
+    _commit(_copy(enrollments: [...state.enrollments, enrollment]));
+    _audit('تسجيل طالب في مادة', 'تم تسجيل ${_userLabel(enrollment.studentId)} في ${_courseLabel(enrollment.courseId)}');
+  }
+
+  void removeEnrollment(String id) {
+    final existing = state.enrollments.where((e) => e.id == id).cast<Enrollment?>().firstOrNull;
+    if (existing == null) return;
+    _commit(_copy(enrollments: state.enrollments.where((e) => e.id != id).toList()));
+    _audit('إلغاء تسجيل طالب', 'تم إلغاء تسجيل ${_userLabel(existing.studentId)} من ${_courseLabel(existing.courseId)}');
+  }
+
+  void addStudentAttendance(StudentAttendance record) {
+    _commit(_copy(studentAttendance: [...state.studentAttendance, record]));
+  }
+
+  void updateStudentAttendance(StudentAttendance record) {
+    _commit(_copy(studentAttendance: state.studentAttendance.map((a) => a.id == record.id ? record : a).toList()));
+  }
+
+  void deleteStudentAttendance(String id) {
+    _commit(_copy(studentAttendance: state.studentAttendance.where((a) => a.id != id).toList()));
+  }
+
+  void recordAudit(String action, String details) => _audit(action, details);
+
+  void _audit(String action, String details, {String? actorId}) {
+    final entry = AuditLogEntry(
+      id: _uuid.v4(),
+      actorId: actorId ?? state.currentUser?.id ?? 'system',
+      action: action,
+      details: details,
+      at: DateTime.now(),
+    );
+    state = _copy(auditLog: [entry, ...state.auditLog]);
+    _write('auditLog', state.auditLog);
+  }
+
+  String _userLabel(String id) => state.users.where((u) => u.id == id).cast<AppUser?>().firstOrNull?.name ?? 'مستخدم';
+
+  String _courseLabel(String id) => state.courses.where((c) => c.id == id).cast<Course?>().firstOrNull?.name ?? 'مادة';
+
   void _commit(AppState next) {
     state = next;
     _write('users', next.users);
+    _write('permissionGroups', next.permissionGroups);
+    _write('enrollments', next.enrollments);
+    _write('studentAttendance', next.studentAttendance);
+    _write('auditLog', next.auditLog);
     _write('courses', next.courses);
     _write('schedule', next.schedule);
     _write('materials', next.materials);
@@ -272,6 +462,10 @@ class AppController extends Notifier<AppState> {
     List<GroupMessage>? groupMessages,
     List<QuizResult>? quizResults,
     List<DoctorAttendance>? doctorAttendance,
+    List<PermissionGroup>? permissionGroups,
+    List<Enrollment>? enrollments,
+    List<StudentAttendance>? studentAttendance,
+    List<AuditLogEntry>? auditLog,
     bool clearChatList = false,
   }) =>
       AppState(
@@ -302,7 +496,53 @@ class AppController extends Notifier<AppState> {
         groupMessages: groupMessages ?? state.groupMessages,
         quizResults: quizResults ?? state.quizResults,
         doctorAttendance: doctorAttendance ?? state.doctorAttendance,
+        permissionGroups: permissionGroups ?? state.permissionGroups,
+        enrollments: enrollments ?? state.enrollments,
+        studentAttendance: studentAttendance ?? state.studentAttendance,
+        auditLog: auditLog ?? state.auditLog,
       );
+
+  /// Recomputes the effective permission list stored on a user from their role,
+  /// permission groups and explicit direct grants/denies.
+  static AppUser _syncPermissions(AppUser user, List<PermissionGroup> groups) {
+    final allTables = Tables.ids(SystemTable.values);
+    if (user.role == AppRole.admin) {
+      return user.copyWith(
+        permissions: Permissions.names(Permission.values),
+        directPermissions: const [],
+        deniedPermissions: const [],
+        tableIds: const [],
+        tables: allTables,
+      );
+    }
+    final selected = groups.where((g) => user.permissionGroupIds.contains(g.id));
+    final fromGroups = Permissions.fromGroups(selected).map((p) => p.name).toSet();
+    final direct = user.directPermissions
+        .map((name) => PermissionX.parse(name)?.name)
+        .whereType<String>()
+        .toSet();
+    final denied = user.deniedPermissions
+        .map((name) => PermissionX.parse(name)?.name)
+        .whereType<String>()
+        .toSet();
+    final effective = {...fromGroups, ...direct}..removeAll(denied);
+    final sorted = effective.toList()..sort();
+    final sortedDirect = direct.toList()..sort();
+    final sortedDenied = denied.toList()..sort();
+    final directTables = Tables.normalizeIds(user.tableIds);
+    final fromGroupsTables = Tables.groupTableIds(user, groups);
+    final combinedTables = {...directTables, ...fromGroupsTables};
+    final effectiveTables = combinedTables.isEmpty
+        ? Tables.defaultIdsForRole(user.role)
+        : (combinedTables.toList()..sort());
+    return user.copyWith(
+      permissions: sorted,
+      directPermissions: sortedDirect,
+      deniedPermissions: sortedDenied,
+      tableIds: directTables,
+      tables: effectiveTables,
+    );
+  }
 
 
   void notify(
@@ -489,9 +729,18 @@ class AppController extends Notifier<AppState> {
   }
 
   void addUser(AppUser user) {
-    final locked = AcademicNumberService.lock(user, AcademicNumberService.numbers(state.users));
+    var locked = AcademicNumberService.lock(user, AcademicNumberService.numbers(state.users));
+    if ((locked.passwordHash ?? '').isEmpty) {
+      locked = AuthService.withPassword(
+        locked,
+        AuthService.defaultPasswordFor(locked.role),
+        mustChangePassword: true,
+      );
+    }
+    locked = _syncPermissions(locked, state.permissionGroups);
     _commit(_copy(users: [...state.users, locked]));
     notify('مستخدم جديد', 'انضم ${locked.name} إلى المعهد', AppNotificationType.user, targetRole: AppRole.admin);
+    _audit('إضافة مستخدم', 'تم إنشاء حساب ${locked.name} (${locked.role.label})');
   }
 
   void addUsers(List<AppUser> users) {
@@ -499,12 +748,21 @@ class AppController extends Notifier<AppState> {
     final used = AcademicNumberService.numbers(state.users);
     final locked = <AppUser>[];
     for (final user in users) {
-      final item = AcademicNumberService.lock(user, used);
+      var item = AcademicNumberService.lock(user, used);
+      if ((item.passwordHash ?? '').isEmpty) {
+        item = AuthService.withPassword(
+          item,
+          AuthService.defaultPasswordFor(item.role),
+          mustChangePassword: true,
+        );
+      }
+      item = _syncPermissions(item, state.permissionGroups);
       used.add(item.academicNumber!);
       locked.add(item);
     }
     _commit(_copy(users: [...state.users, ...locked]));
     notify('مستخدمون جدد', 'تمت إضافة ${locked.length} حساب جديد', AppNotificationType.user, targetRole: AppRole.admin);
+    _audit('إضافة مستخدمين', 'تمت إضافة ${locked.length} حساباً جديداً عبر الاستيراد');
   }
 
   void updateUser(AppUser user) {
@@ -512,18 +770,31 @@ class AppController extends Notifier<AppState> {
       (u) => u.id == user.id,
       orElse: () => user,
     );
+    final merged = user.copyWith(
+      passwordHash: user.passwordHash ?? existing.passwordHash,
+      passwordSalt: user.passwordSalt ?? existing.passwordSalt,
+      passwordUpdatedAt: user.passwordUpdatedAt ?? existing.passwordUpdatedAt,
+      permissionGroupIds: user.permissionGroupIds,
+      directPermissions: user.directPermissions,
+      deniedPermissions: user.deniedPermissions,
+      tableIds: user.tableIds,
+    );
     final protected = existing.academicNumber == null
-        ? AcademicNumberService.lock(user, AcademicNumberService.numbers(state.users))
-        : user.copyWith(
+        ? AcademicNumberService.lock(merged, AcademicNumberService.numbers(state.users))
+        : merged.copyWith(
             studentCode: existing.studentCode,
             academicNumber: existing.academicNumber,
             academicNumberSeal: existing.academicNumberSeal,
           );
-    final users = state.users.map((u) => u.id == protected.id ? protected : u).toList();
-    final current = state.currentUser?.id == protected.id ? protected : state.currentUser;
+    final synced = _syncPermissions(protected, state.permissionGroups);
+    final users = state.users.map((u) => u.id == synced.id ? synced : u).toList();
+    final current = state.currentUser?.id == synced.id ? synced : state.currentUser;
     state = _copy(currentUser: current, users: users);
     _write('users', users);
     if (current != null) _write('user', current);
+    if (user.role != existing.role) {
+      _audit('تغيير دور حساب', 'تم تغيير دور ${synced.name} من ${existing.role.label} إلى ${synced.role.label}');
+    }
   }
 
   void addEmailTemplate(EmailTemplate template) =>

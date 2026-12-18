@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/config.dart';
@@ -88,7 +89,48 @@ class ProfilePage extends ConsumerWidget {
     Future<void> copyValue(String value, String label) async {
       if (value.isEmpty || value == '-') return;
       await Clipboard.setData(ClipboardData(text: value));
-      if (context.mounted) showMessage(context, 'تم نسخ $label');
+      if (context.mounted) showMessage(context, '${tx('تم نسخ')} ${tx(label)}');
+    }
+
+    Future<void> changePassword() async {
+      final current = TextEditingController();
+      final next = TextEditingController();
+      final confirm = TextEditingController();
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const AppText('تغيير كلمة المرور', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              AppTextField(label: 'كلمة المرور الحالية', controller: current, obscure: true),
+              AppTextField(label: 'كلمة المرور الجديدة', controller: next, obscure: true),
+              AppTextField(label: 'تأكيد كلمة المرور الجديدة', controller: confirm, obscure: true),
+              const SizedBox(height: 4),
+              const AppText('6 أحرف على الأقل. لا تشارك كلمة المرور مع أي شخص.', style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const AppText('إلغاء')),
+            FilledButton(
+              onPressed: () {
+                if (next.text != confirm.text) {
+                  showMessage(dialogContext, 'كلمتا المرور الجديدتان غير متطابقتين', error: true);
+                  return;
+                }
+                final error = ref.read(appProvider.notifier).changePassword(user.id, current.text, next.text);
+                if (error != null) {
+                  showMessage(dialogContext, error, error: true);
+                  return;
+                }
+                Navigator.pop(dialogContext);
+                showMessage(context, 'تم تغيير كلمة المرور بنجاح');
+              },
+              child: const AppText('حفظ'),
+            ),
+          ],
+        ),
+      );
     }
 
     Widget imageOrInitials(String? value, double radius) {
@@ -126,9 +168,9 @@ class ProfilePage extends ConsumerWidget {
         title: AppText(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
         subtitle: AppText(value == null || value.isEmpty ? subtitle : 'تم الرفع · اضغط للتغيير', style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          IconButton(tooltip: 'تغيير', onPressed: () => pick(field), icon: const Icon(Icons.camera_alt_outlined, size: 18)),
+          IconButton(tooltip: tx('تغيير'), onPressed: () => pick(field), icon: const Icon(Icons.camera_alt_outlined, size: 18)),
           if (value != null && value.isNotEmpty)
-            IconButton(tooltip: 'حذف', onPressed: () => remove(field), icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.danger)),
+            IconButton(tooltip: tx('حذف'), onPressed: () => remove(field), icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.danger)),
         ]),
       );
     }
@@ -163,7 +205,9 @@ class ProfilePage extends ConsumerWidget {
                   onTap: editNames,
                   borderRadius: BorderRadius.circular(10),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    AppText(userName(user), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                    Flexible(
+                      child: AppText(userName(user), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
                     const SizedBox(width: 8),
                     const Icon(Icons.edit_outlined, size: 15, color: AppColors.muted),
                   ]),
@@ -175,7 +219,7 @@ class ProfilePage extends ConsumerWidget {
                 Row(children: [
                   Expanded(child: InfoRow(icon: Icons.mail_outline, label: 'البريد', value: user.email)),
                   IconButton(
-                    tooltip: 'نسخ الحساب الجامعي',
+                    tooltip: tx('نسخ الحساب الجامعي'),
                     onPressed: () => copyValue(user.email, 'الحساب الجامعي'),
                     icon: const Icon(Icons.alternate_email, size: 18, color: AppColors.muted),
                   ),
@@ -183,7 +227,7 @@ class ProfilePage extends ConsumerWidget {
                 Row(children: [
                   Expanded(child: InfoRow(icon: Icons.phone_outlined, label: 'الهاتف', value: user.phone)),
                   IconButton(
-                    tooltip: 'نسخ الهاتف',
+                    tooltip: tx('نسخ الهاتف'),
                     onPressed: () => copyValue(user.phone, 'الهاتف'),
                     icon: const Icon(Icons.copy_outlined, size: 18, color: AppColors.muted),
                   ),
@@ -193,7 +237,7 @@ class ProfilePage extends ConsumerWidget {
                 Row(children: [
                   Expanded(child: InfoRow(icon: Icons.badge_outlined, label: 'الرقم الأكاديمي', value: user.academicNumber ?? '-')),
                   IconButton(
-                    tooltip: 'نسخ الرقم الأكاديمي',
+                    tooltip: tx('نسخ الرقم الأكاديمي'),
                     onPressed: () => copyValue(user.academicNumber ?? '', 'الرقم الأكاديمي'),
                     icon: const Icon(Icons.copy_outlined, size: 18, color: AppColors.muted),
                   ),
@@ -206,7 +250,7 @@ class ProfilePage extends ConsumerWidget {
                   Row(children: [
                     Expanded(child: InfoRow(icon: Icons.code_outlined, label: 'الكود', value: user.studentCode!)),
                     IconButton(
-                      tooltip: 'نسخ الكود',
+                      tooltip: tx('نسخ الكود'),
                       onPressed: () => copyValue(user.studentCode!, 'الكود'),
                       icon: const Icon(Icons.copy_outlined, size: 18, color: AppColors.muted),
                     ),
@@ -216,6 +260,42 @@ class ProfilePage extends ConsumerWidget {
               ],
             ),
           ),
+        ),
+        const SizedBox(height: 16),
+        Card(
+          child: Column(children: [
+            ListTile(
+              leading: Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
+                child: Icon(Icons.lock_outline_rounded, color: color, size: 21),
+              ),
+              title: const AppText('كلمة المرور والأمان', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+              subtitle: AppText(
+                user.mustChangePassword
+                    ? 'تستخدم كلمة مرور مؤقتة — يُنصح بتغييرها الآن'
+                    : 'تغيير كلمة مرور حسابك ومتابعة حالة الأمان',
+                style: TextStyle(fontSize: 10.5, color: user.mustChangePassword ? AppColors.warning : AppColors.muted),
+              ),
+              trailing: FilledButton.tonalIcon(
+                onPressed: changePassword,
+                icon: const Icon(Icons.key_outlined, size: 16),
+                label: const AppText('تغيير'),
+              ),
+            ),
+            if (user.passwordUpdatedAt != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: AppText(
+                    'آخر تحديث لكلمة المرور: ${AppConfig.date(user.passwordUpdatedAt!)}',
+                    style: const TextStyle(fontSize: 10.5, color: AppColors.muted),
+                  ),
+                ),
+              ),
+          ]),
         ),
         const SizedBox(height: 16),
         Card(
@@ -237,6 +317,44 @@ class ProfilePage extends ConsumerWidget {
         ),
         const SizedBox(height: 16),
         Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: [
+            ListTile(
+              leading: Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(13)),
+                child: Icon(Icons.palette_outlined, color: color, size: 21),
+              ),
+              title: const AppText('المظهر واللغة', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+              subtitle: const AppText('الوضع الفاتح والداكن، الألوان، حجم الخط واللغة', style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppColors.muted),
+              onTap: () => context.go('/appearance'),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.1), shape: BoxShape.circle),
+                clipBehavior: Clip.antiAlias,
+                child: Image.asset(
+                  'assets/images/islam_hamdy.jpg',
+                  width: 44,
+                  height: 44,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) => Icon(Icons.person_rounded, color: color, size: 22),
+                ),
+              ),
+              title: const AppText('مهندس اسلام حمدى', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+              subtitle: const AppText('مطور التطبيق · تواصل معي', style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppColors.muted),
+              onTap: () => context.go('/developer'),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        Card(
           child: Padding(
             padding: const EdgeInsets.all(18),
             child: Column(
@@ -254,7 +372,7 @@ class ProfilePage extends ConsumerWidget {
                 Row(children: [
                   const Icon(Icons.info_outline, size: 16, color: AppColors.blue),
                   const SizedBox(width: 8),
-                  AppText('الإصدار 1.1.0 · ${AppConfig.appNameEn}', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                  AppText('الإصدار ${AppConfig.appVersion} · ${AppConfig.appNameEn}', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
                 ]),
               ],
             ),

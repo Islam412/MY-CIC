@@ -46,7 +46,7 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
           actions: [
             if (canManage)
               IconButton(
-                tooltip: 'إضافة محاضرة',
+                tooltip: tx('إضافة محاضرة'),
                 icon: const Icon(Icons.add_circle_outline),
                 onPressed: () => _showScheduleEditor(),
               ),
@@ -64,13 +64,20 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
               return ChoiceChip(
                 label: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: AppText(_days[index], style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: selected ? Colors.white : AppColors.text)),
+                  child: AppText(
+                    _days[index],
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? Colors.white : context.onSurfaceColor,
+                    ),
+                  ),
                 ),
                 selected: selected,
-                selectedColor: AppColors.blue,
-                backgroundColor: Colors.white,
+                selectedColor: context.primary,
+                backgroundColor: context.surfaceColor,
                 showCheckmark: false,
-                side: const BorderSide(color: AppColors.border),
+                side: BorderSide(color: context.borderColor),
                 onSelected: (_) => setState(() => _day = index),
               );
             },
@@ -107,18 +114,21 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
                                  StatusChip(course.code, AppColors.blue),
                                  StatusChip('المكان: ${item.room}', AppColors.teal),
                                  StatusChip(item.type.label, _typeColor(item.type)),
+                                 StatusChip(item.branch.label, AppColors.teal),
                                ]),
                                const SizedBox(height: 8),
                                Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 6, children: [
                                  Row(mainAxisSize: MainAxisSize.min, children: [
                                    const Icon(Icons.access_time, size: 14, color: AppColors.blue),
                                    const SizedBox(width: 6),
-                                   AppText('${item.start.format(context)} - ${item.end.format(context)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.blue)),
-                                 ]),
-                                 Row(mainAxisSize: MainAxisSize.min, children: [
-                                   const Icon(Icons.place_outlined, size: 14, color: AppColors.muted),
-                                   const SizedBox(width: 4),
-                                   AppText(item.branch.label, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                                   Flexible(
+                                     child: AppText(
+                                       '${item.start.format(context)} - ${item.end.format(context)}',
+                                       maxLines: 1,
+                                       overflow: TextOverflow.ellipsis,
+                                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.blue),
+                                     ),
+                                   ),
                                  ]),
                                ]),
                              ],
@@ -127,18 +137,16 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
                          if (canManage)
                            Column(children: [
                              IconButton(
-                               tooltip: 'تعديل',
+                               tooltip: tx('تعديل'),
                                icon: const Icon(Icons.edit_outlined, size: 18),
                                onPressed: () => _showScheduleEditor(item: item),
                              ),
                              IconButton(
-                               tooltip: 'حذف',
+                               tooltip: tx('حذف'),
                                icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.danger),
                                onPressed: () => _deleteScheduleItem(item),
                              ),
-                           ])
-                         else
-                           StatusChip(item.branch.label, AppColors.teal),
+                           ]),
                       ],
                     ),
                   ),
@@ -252,7 +260,7 @@ class _ScheduleEditorDialogState extends State<_ScheduleEditorDialog> {
     final startMinutes = _start.hour * 60 + _start.minute;
     final endMinutes = _end.hour * 60 + _end.minute;
     if (endMinutes <= startMinutes) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('وقت النهاية يجب أن يكون بعد وقت البداية')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: AppText('وقت النهاية يجب أن يكون بعد وقت البداية')));
       return;
     }
     Navigator.pop(
@@ -278,14 +286,14 @@ class _ScheduleEditorDialogState extends State<_ScheduleEditorDialog> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           DropdownButtonFormField<String>(
             initialValue: _courseId,
-            decoration: const InputDecoration(labelText: 'المادة', prefixIcon: Icon(Icons.book_outlined)),
+            decoration: InputDecoration(labelText: tx('المادة'), prefixIcon: Icon(Icons.book_outlined)),
             items: [for (final course in widget.courses) DropdownMenuItem(value: course.id, child: AppText('${course.code} · ${course.name}'))],
             onChanged: (value) => setState(() => _courseId = value ?? ''),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<int>(
             initialValue: _day,
-            decoration: const InputDecoration(labelText: 'اليوم', prefixIcon: Icon(Icons.calendar_month_outlined)),
+            decoration: InputDecoration(labelText: tx('اليوم'), prefixIcon: Icon(Icons.calendar_month_outlined)),
             items: [for (var i = 0; i < _days.length; i++) DropdownMenuItem(value: i, child: AppText(_days[i]))],
             onChanged: (value) => setState(() => _day = value ?? 0),
           ),
@@ -310,19 +318,19 @@ class _ScheduleEditorDialogState extends State<_ScheduleEditorDialog> {
           const SizedBox(height: 12),
           TextField(
             controller: _roomController,
-            decoration: const InputDecoration(labelText: 'المكان / القاعة', prefixIcon: Icon(Icons.room_outlined)),
+            decoration: InputDecoration(labelText: tx('المكان / القاعة'), prefixIcon: Icon(Icons.room_outlined)),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<LectureType>(
             initialValue: _type,
-            decoration: const InputDecoration(labelText: 'نوع المحاضرة', prefixIcon: Icon(Icons.category_outlined)),
+            decoration: InputDecoration(labelText: tx('نوع المحاضرة'), prefixIcon: Icon(Icons.category_outlined)),
             items: [for (final type in LectureType.values) DropdownMenuItem(value: type, child: AppText(type.label))],
             onChanged: (value) => setState(() => _type = value ?? LectureType.lecture),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<Branch>(
             initialValue: _branch,
-            decoration: const InputDecoration(labelText: 'الفرع', prefixIcon: Icon(Icons.account_tree_outlined)),
+            decoration: InputDecoration(labelText: tx('الفرع'), prefixIcon: Icon(Icons.account_tree_outlined)),
             items: [for (final branch in Branch.values) DropdownMenuItem(value: branch, child: AppText(branch.label))],
             onChanged: (value) => setState(() => _branch = value ?? Branch.zayed),
           ),
@@ -370,11 +378,13 @@ class GradesPage extends ConsumerWidget {
             child: Row(children: [
               const Icon(Icons.stacked_line_chart, color: Colors.white, size: 40),
               const SizedBox(width: 16),
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const AppText('المعدل العام', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                AppText('${avg.toStringAsFixed(1)}%', style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900)),
-              ]),
-              const Spacer(),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const AppText('المعدل العام', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                  AppText('${avg.toStringAsFixed(1)}%', style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900), maxLines: 1, overflow: TextOverflow.ellipsis),
+                ]),
+              ),
+              const SizedBox(width: 8),
               AppText('${grades.length} مادة', style: const TextStyle(color: Colors.white, fontSize: 12)),
             ]),
           ),
@@ -410,7 +420,7 @@ class GradesPage extends ConsumerWidget {
                         LinearProgressIndicator(
                           value: (pct / 100).clamp(0, 1),
                           minHeight: 7,
-                          backgroundColor: AppColors.border,
+                          backgroundColor: context.borderColor,
                           color: color,
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -535,7 +545,7 @@ class _MaterialsPageState extends ConsumerState<MaterialsPage> {
                       child: Icon(m.type.icon, color: AppColors.blue),
                     ),
                     title: AppText(m.title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
-                    subtitle: AppText('${course.code} · ${m.type.label} · ${m.size} · ${AppConfig.date(m.uploadedAt)}${m.hasFile ? ' · ${m.fileName}' : ''}'),
+                    subtitle: AppText('${course.code} · ${m.type.label} · ${tx(m.size)} · ${AppConfig.date(m.uploadedAt)}${m.hasFile ? ' · ${tx(m.fileName ?? '')}' : ''}'),
                     trailing: isManager
                         ? IconButton(
                             icon: const Icon(Icons.delete_outline, color: AppColors.danger, size: 19),
@@ -780,53 +790,73 @@ class _ExamsPageState extends ConsumerState<ExamsPage> {
                           StatusChip(e.status.label, examStatusColor(e.status)),
                         ]),
                         const SizedBox(height: 10),
-                        Row(children: [
-                          Icon(Icons.book_outlined, size: 15, color: AppColors.muted),
-                          const SizedBox(width: 6),
-                          AppText(course.code, style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
-                          const SizedBox(width: 16),
-                          Icon(Icons.calendar_today_outlined, size: 15, color: AppColors.muted),
-                          const SizedBox(width: 6),
-                          AppText(AppConfig.date(e.date), style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
-                        ]),
-                        const SizedBox(height: 6),
-                        Row(children: [
-                          Icon(Icons.timer_outlined, size: 15, color: AppColors.muted),
-                          const SizedBox(width: 6),
-                          AppText('${e.durationMinutes} دقيقة', style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
-                          const SizedBox(width: 16),
-                          Icon(Icons.score_outlined, size: 15, color: AppColors.muted),
-                          const SizedBox(width: 6),
-                          AppText('${e.totalMarks.toStringAsFixed(0)} درجة', style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
-                        ]),
-                        const SizedBox(height: 14),
-                        Row(children: [
-                          if (isDoctor) ...[
-                            OutlinedButton.icon(
-                              onPressed: () {
-                                ref.read(appProvider.notifier).updateExam(e.copyWith(status: e.status == ExamStatus.published ? ExamStatus.closed : ExamStatus.published));
-                                showMessage(context, 'تم تحديث حالة الامتحان');
-                              },
-                              icon: Icon(e.status == ExamStatus.published ? Icons.lock_outline : Icons.publish),
-                              label: AppText(e.status == ExamStatus.published ? 'إغلاق' : 'نشر'),
-                            ),
-                            const SizedBox(width: 8),
-                            OutlinedButton.icon(
-                              onPressed: () => context.go('/submissions'),
-                              icon: const Icon(Icons.rule_folder_outlined),
-                              label: const AppText('الحلول'),
-                            ),
-                          ] else ...[
-                            if (e.status == ExamStatus.published && !submitted)
-                              FilledButton.icon(
-                                onPressed: () => _takeExam(context, ref, e),
-                                icon: const Icon(Icons.edit_outlined),
-                                label: const AppText('أدّ الامتحان'),
-                              )
-                            else
-                              StatusChip(submitted ? 'تم التسليم' : 'غير متاح', submitted ? AppColors.success : AppColors.muted),
+                        Wrap(
+                          spacing: 14,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Row(mainAxisSize: MainAxisSize.min, children: [
+                              Icon(Icons.book_outlined, size: 15, color: AppColors.muted),
+                              const SizedBox(width: 6),
+                              AppText(course.code, style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
+                            ]),
+                            Row(mainAxisSize: MainAxisSize.min, children: [
+                              Icon(Icons.calendar_today_outlined, size: 15, color: AppColors.muted),
+                              const SizedBox(width: 6),
+                              AppText(AppConfig.date(e.date), style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
+                            ]),
                           ],
-                        ]),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 14,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Row(mainAxisSize: MainAxisSize.min, children: [
+                              Icon(Icons.timer_outlined, size: 15, color: AppColors.muted),
+                              const SizedBox(width: 6),
+                              AppText('${e.durationMinutes} دقيقة', style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
+                            ]),
+                            Row(mainAxisSize: MainAxisSize.min, children: [
+                              Icon(Icons.score_outlined, size: 15, color: AppColors.muted),
+                              const SizedBox(width: 6),
+                              AppText('${e.totalMarks.toStringAsFixed(0)} درجة', style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
+                            ]),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (isDoctor) ...[
+                              OutlinedButton.icon(
+                                onPressed: () {
+                                  ref.read(appProvider.notifier).updateExam(e.copyWith(status: e.status == ExamStatus.published ? ExamStatus.closed : ExamStatus.published));
+                                  showMessage(context, 'تم تحديث حالة الامتحان');
+                                },
+                                icon: Icon(e.status == ExamStatus.published ? Icons.lock_outline : Icons.publish),
+                                label: AppText(e.status == ExamStatus.published ? 'إغلاق' : 'نشر'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () => context.go('/submissions'),
+                                icon: const Icon(Icons.rule_folder_outlined),
+                                label: const AppText('الحلول'),
+                              ),
+                            ] else ...[
+                              if (e.status == ExamStatus.published && !submitted)
+                                FilledButton.icon(
+                                  onPressed: () => _takeExam(context, ref, e),
+                                  icon: const Icon(Icons.edit_outlined),
+                                  label: const AppText('أدّ الامتحان'),
+                                )
+                              else
+                                StatusChip(submitted ? 'تم التسليم' : 'غير متاح', submitted ? AppColors.success : AppColors.muted),
+                            ],
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -1163,10 +1193,16 @@ class _PaymentsPageState extends ConsumerState<PaymentsPage> {
                       if (isFinance) AppText('${tx('الطالب')}: ${userName(student)} · ${student.studentCode ?? ''}', style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
                       AppText('رقم الفاتورة: ${p.invoiceNo}', style: const TextStyle(fontSize: 11.5, color: AppColors.muted)),
                       const SizedBox(height: 12),
-                      Row(children: [
+                      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         AppText(AppConfig.money(p.amount), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.text)),
-                        const Spacer(),
-                        AppText('الاستحقاق: ${AppConfig.date(p.dueDate)}', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: AppText(
+                            'الاستحقاق: ${AppConfig.date(p.dueDate)}',
+                            textAlign: TextAlign.end,
+                            style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                          ),
+                        ),
                       ]),
                       if (isFinance && p.status != PaymentStatus.paid) ...[
                         const SizedBox(height: 12),
@@ -1198,10 +1234,16 @@ class _PaymentsPageState extends ConsumerState<PaymentsPage> {
           child: Row(children: [
             Icon(icon, color: color, size: 22),
             const SizedBox(width: 10),
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              AppText(label, style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
-              AppText(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-            ]),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                AppText(label, style: const TextStyle(fontSize: 10.5, color: AppColors.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: AppText(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                ),
+              ]),
+            ),
           ]),
         ),
       );
@@ -1307,10 +1349,19 @@ class _NewsPageState extends ConsumerState<NewsPage> {
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      StatusChip(n.category.label, AppColors.blue),
-                      if (n.pinned) ...[const SizedBox(width: 6), const StatusChip('مثبّت', AppColors.gold)],
-                      const Spacer(),
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            StatusChip(n.category.label, AppColors.blue),
+                            if (n.pinned) const StatusChip('مثبّت', AppColors.gold),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       AppText(AppConfig.date(n.date), style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
                     ]),
                     const SizedBox(height: 10),

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/animations.dart';
 import '../../core/appearance_controller.dart';
 import '../../core/config.dart';
+import '../../core/locale_controller.dart';
 import '../../core/sound_controller.dart';
 import '../../core/theme.dart';
 import '../../core/translations.dart';
@@ -19,6 +21,7 @@ class AppearancePage extends ConsumerWidget {
     final scale = ref.watch(fontScaleProvider);
     final accent = ref.watch(accentColorProvider);
     final showMessage = ScaffoldMessenger.maybeOf(context);
+    final locale = ref.watch(localeProvider);
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 120),
@@ -43,7 +46,7 @@ class AppearancePage extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
             child: Container(
-              height: 156,
+              constraints: const BoxConstraints(minHeight: 156),
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(24),
@@ -69,6 +72,7 @@ class AppearancePage extends ConsumerWidget {
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Row(children: [
@@ -78,12 +82,18 @@ class AppearancePage extends ConsumerWidget {
                           child: const Icon(Icons.visibility_rounded, color: Colors.white, size: 19),
                         ),
                         const SizedBox(width: 10),
-                        AppText(tx('معاينة مباشرة'), style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600)),
+                        Expanded(
+                          child: AppText(tx('معاينة مباشرة'), style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ),
                       ]),
                       const SizedBox(height: 10),
-                      AppText(
-                        AppConfig.appName,
-                        style: TextStyle(fontSize: 25 * scale, fontWeight: FontWeight.w700, color: Colors.white),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: AppText(
+                          AppConfig.appName,
+                          style: TextStyle(fontSize: 25 * scale, fontWeight: FontWeight.w700, color: Colors.white),
+                        ),
                       ),
                       AppText(
                         tx(AppConfig.tagline),
@@ -91,6 +101,53 @@ class AppearancePage extends ConsumerWidget {
                       ),
                     ],
                   ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+        SectionTitle(tx('اللغة')),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+                    child: Icon(Icons.language_rounded, color: accent, size: 19),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: AppText(tx('اختر لغة واجهة التطبيق'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                  ),
+                ]),
+                const SizedBox(height: 12),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final option in const [(code: 'ar', label: 'العربية'), (code: 'en', label: 'English')])
+                    Builder(builder: (context) {
+                      final selected = locale.languageCode == option.code;
+                      return ChoiceChip(
+                        avatar: Icon(
+                          selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+                          size: 16,
+                          color: selected ? accent : AppColors.muted,
+                        ),
+                        label: AppText(option.label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: selected ? accent : context.onSurfaceColor)),
+                        selected: selected,
+                        showCheckmark: false,
+                        selectedColor: accent.withValues(alpha: 0.14),
+                        side: BorderSide(color: selected ? accent : context.borderColor),
+                        onSelected: (_) => ref.read(localeProvider.notifier).setLocale(Locale(option.code)),
+                      );
+                    }),
+                ]),
+                const SizedBox(height: 8),
+                AppText(
+                  tx('يتغير اتجاه الواجهة تلقائياً مع اللغة، وتُحفظ اللغة على هذا الجهاز.'),
+                  style: const TextStyle(fontSize: 10.5, color: AppColors.muted, height: 1.45),
                 ),
               ]),
             ),
@@ -108,7 +165,7 @@ class AppearancePage extends ConsumerWidget {
                 crossAxisCount: crossAxisCount,
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
-                childAspectRatio: 1.55,
+                childAspectRatio: constraints.maxWidth < 600 ? 1.15 : 1.55,
                 children: AppBackground.values.asMap().entries.map((entry) {
                   final item = entry.value;
                   final selected = item == background;
@@ -316,6 +373,18 @@ class AppearancePage extends ConsumerWidget {
         const Padding(
           padding: EdgeInsets.fromLTRB(22, 16, 22, 0),
           child: AppText('يتم حفظ اختياراتك تلقائياً على هذا الجهاز.', style: TextStyle(fontSize: 11, color: AppColors.muted)),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+          child: Card(
+            child: ListTile(
+              leading: Icon(Icons.code_rounded, color: accent),
+              title: const AppText('عن المطور', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+              subtitle: const AppText('معلومات التواصل مع مطور التطبيق', style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
+              onTap: () => context.go('/developer'),
+            ),
+          ),
         ),
       ],
     );

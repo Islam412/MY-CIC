@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/enums.dart';
+import '../core/system_tables.dart';
+import '../data/models.dart';
 import '../state/app_controller.dart';
 import '../core/translations.dart';
 import '../ui/ai/ai_assistant_page.dart';
@@ -10,6 +11,8 @@ import '../ui/auth/login_page.dart';
 import '../ui/common/shell.dart';
 import '../ui/features/admin_pages.dart';
 import '../ui/features/doctor_pages.dart';
+import '../ui/features/doctor_students_page.dart';
+import '../ui/features/permissions_page.dart';
 import '../ui/features/live_pages.dart';
 import '../ui/features/import_page.dart';
 import '../ui/features/groups_page.dart';
@@ -20,6 +23,7 @@ import '../ui/features/attendance_page.dart';
 import '../ui/features/operations_page.dart';
 import '../ui/settings/appearance_page.dart';
 import '../ui/settings/database_page.dart';
+import '../ui/settings/developer_page.dart';
 import '../ui/features/student_pages.dart';
 import '../ui/features/technical_pages.dart';
 import '../ui/home/dashboard_page.dart';
@@ -39,7 +43,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       final atLogin = state.matchedLocation == '/login';
       if (!isLoggedIn && !atLogin) return '/login';
       if (isLoggedIn && atLogin) return '/dashboard';
-      if (isLoggedIn && !_allowed(user.role, state.matchedLocation)) return '/dashboard';
+      if (isLoggedIn && !_allowed(user, state.matchedLocation)) return '/dashboard';
       return null;
     },
     routes: [
@@ -59,6 +63,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/payments', builder: (context, state) => const PaymentsPage()),
           GoRoute(path: '/news', builder: (context, state) => const NewsPage()),
           GoRoute(path: '/people', builder: (context, state) => const PeoplePage()),
+          GoRoute(path: '/permissions', builder: (context, state) => const PermissionsPage()),
+          GoRoute(path: '/doctor-students', builder: (context, state) => const DoctorStudentsPage()),
           GoRoute(path: '/import', builder: (context, state) => const ImportPage()),
           GoRoute(path: '/groups', builder: (context, state) => const GroupsPage()),
           GoRoute(path: '/appearance', builder: (context, state) => const AppearancePage()),
@@ -72,6 +78,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/emails', builder: (context, state) => const EmailsPage()),
           GoRoute(path: '/ai', builder: (context, state) => const AiAssistantPage()),
           GoRoute(path: '/profile', builder: (context, state) => const ProfilePage()),
+          GoRoute(path: '/developer', builder: (context, state) => const DeveloperPage()),
           GoRoute(path: '/notifications', builder: (context, state) => const NotificationsPage()),
         ],
       ),
@@ -82,17 +89,4 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 });
 
-bool _allowed(AppRole role, String path) {
-  final studentPaths = {'/dashboard', '/notifications', '/schedule', '/grades', '/materials', '/exams', '/payments', '/news', '/meetings', '/lectures', '/groups', '/progress-analytics', '/ai', '/profile', '/appearance', '/database'};
-  final doctorPaths = {'/dashboard', '/notifications', '/exams', '/submissions', '/materials', '/grades', '/news', '/meetings', '/lectures', '/groups', '/ai', '/profile', '/schedule', '/appearance', '/database', '/generator', '/progress', '/progress-analytics', '/attendance'};
-  final adminPaths = {'/dashboard', '/notifications', '/people', '/news', '/payments', '/tickets', '/emails', '/meetings', '/lectures', '/groups', '/ai', '/profile', '/import', '/appearance', '/database', '/generator', '/operations', '/progress', '/progress-analytics', '/attendance'};
-  final financePaths = {'/dashboard', '/notifications', '/payments', '/emails', '/news', '/meetings', '/ai', '/profile', '/import', '/appearance', '/database', '/operations', '/attendance'};
-  final technicalPaths = {'/dashboard', '/notifications', '/tickets', '/emails', '/people', '/meetings', '/lectures', '/ai', '/profile', '/import', '/appearance', '/database', '/generator'};
-  return switch (role) {
-    AppRole.student => studentPaths.contains(path),
-    AppRole.doctor => doctorPaths.contains(path),
-    AppRole.admin => adminPaths.contains(path),
-    AppRole.finance => financePaths.contains(path),
-    AppRole.technical => technicalPaths.contains(path),
-  };
-}
+bool _allowed(AppUser user, String path) => Tables.canOpen(user, path);

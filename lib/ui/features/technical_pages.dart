@@ -68,42 +68,56 @@ class _TicketsPageState extends ConsumerState<TicketsPage> {
                       const SizedBox(height: 8),
                       AppText(t.body, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
                       const SizedBox(height: 10),
-                      Row(children: [
-                        Icon(Icons.person_outline, size: 14, color: AppColors.muted),
-                        const SizedBox(width: 5),
-                        AppText(userName(creator), style: const TextStyle(fontSize: 11, color: AppColors.muted)),
-                        const SizedBox(width: 12),
-                        Icon(Icons.category_outlined, size: 14, color: AppColors.muted),
-                        const SizedBox(width: 5),
-                        AppText(t.category, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
-                        const Spacer(),
-                        AppText(AppConfig.date(t.createdAt), style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
-                      ]),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.person_outline, size: 14, color: AppColors.muted),
+                            const SizedBox(width: 5),
+                            AppText(userName(creator), style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                          ]),
+                          Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.category_outlined, size: 14, color: AppColors.muted),
+                            const SizedBox(width: 5),
+                            AppText(t.category, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                          ]),
+                          Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.schedule_outlined, size: 14, color: AppColors.muted),
+                            const SizedBox(width: 5),
+                            AppText(AppConfig.date(t.createdAt), style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                          ]),
+                        ],
+                      ),
                       if (t.messages.isNotEmpty) ...[
                         const SizedBox(height: 10),
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(10)),
-                          child: AppText('آخر تحديث: ${t.messages.last}', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                          child: AppText('${tx('آخر تحديث')}: ${tx(t.messages.last)}', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
                         ),
                       ],
                       const SizedBox(height: 12),
-                      Row(children: [
-                        Expanded(child: OutlinedButton.icon(onPressed: () => _showDetail(context, t), icon: const Icon(Icons.visibility_outlined, size: 15), label: const AppText('التفاصيل'))),
-                        const SizedBox(width: 8),
-                        Expanded(child: FilledButton.tonal(
-                          onPressed: () {
-                            final next = t.status == TicketStatus.resolved ? TicketStatus.open : TicketStatus.resolved;
-                            ref.read(appProvider.notifier).updateTicket(t.id, next);
-                            showMessage(context, next == TicketStatus.resolved ? 'تم إغلاق التذكرة' : 'تمت إعادة فتح التذكرة');
-                          },
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            Icon(t.status == TicketStatus.resolved ? Icons.replay : Icons.check, size: 15),
-                            const SizedBox(width: 6),
-                            AppText(t.status == TicketStatus.resolved ? 'إعادة فتح' : 'حل'),
-                          ]),
-                        )),
-                      ]),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(onPressed: () => _showDetail(context, t), icon: const Icon(Icons.visibility_outlined, size: 15), label: const AppText('التفاصيل')),
+                          FilledButton.tonal(
+                            onPressed: () {
+                              final next = t.status == TicketStatus.resolved ? TicketStatus.open : TicketStatus.resolved;
+                              ref.read(appProvider.notifier).updateTicket(t.id, next);
+                              showMessage(context, next == TicketStatus.resolved ? 'تم إغلاق التذكرة' : 'تمت إعادة فتح التذكرة');
+                            },
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Icon(t.status == TicketStatus.resolved ? Icons.replay : Icons.check, size: 15),
+                              const SizedBox(width: 6),
+                              AppText(t.status == TicketStatus.resolved ? 'إعادة فتح' : 'حل'),
+                            ]),
+                          ),
+                        ],
+                      ),
                     ]),
                   ),
                 );
@@ -234,8 +248,8 @@ class _EmailsPageState extends ConsumerState<EmailsPage> {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: TabBar(
                 tabs: [
-                  Tab(text: 'القوالب (${s.emailTemplates.length})', icon: Icon(Icons.description_outlined, size: 16)),
-                  Tab(text: 'سجل الإرسال', icon: Icon(Icons.outbox_outlined, size: 16)),
+                  Tab(text: tx('القوالب (${s.emailTemplates.length})'), icon: Icon(Icons.description_outlined, size: 16)),
+                  Tab(text: tx('سجل الإرسال'), icon: Icon(Icons.outbox_outlined, size: 16)),
                 ],
               ),
             ),

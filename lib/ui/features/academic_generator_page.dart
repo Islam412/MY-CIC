@@ -40,10 +40,11 @@ class _AcademicGeneratorPageState extends ConsumerState<AcademicGeneratorPage> {
 
   Widget _courseField(List<Course> courses) => DropdownButtonFormField<String>(
         initialValue: _courseId.isEmpty ? null : _courseId,
+        isExpanded: true,
         decoration: InputDecoration(labelText: tx('المادة')),
         items: [
           const DropdownMenuItem(value: '', child: AppText('بدون مادة')),
-          ...courses.map((c) => DropdownMenuItem(value: c.id, child: AppText(c.name))),
+          ...courses.map((c) => DropdownMenuItem(value: c.id, child: AppText(c.name, maxLines: 1, overflow: TextOverflow.ellipsis))),
         ],
         onChanged: (value) => setState(() => _courseId = value ?? ''),
       );
@@ -167,13 +168,13 @@ class _AcademicGeneratorPageState extends ConsumerState<AcademicGeneratorPage> {
         padding: const EdgeInsets.only(bottom: 110),
         children: [
           const PageHeader(title: 'توليد تلقائي ومساعدة الدكاترة', subtitle: 'ملازم وامتحانات جاهزة للمراجعة، ورفع المحاضرات والامتحانات'),
-          const TabBar(
+          TabBar(
             isScrollable: true,
             tabs: [
-              Tab(icon: Icon(Icons.menu_book_outlined, size: 18), text: 'ملزمة'),
-              Tab(icon: Icon(Icons.assignment_outlined, size: 18), text: 'امتحان'),
-              Tab(icon: Icon(Icons.upload_file_outlined, size: 18), text: 'رفع ملفات'),
-              Tab(icon: Icon(Icons.support_agent_outlined, size: 18), text: 'مساعد دكتور'),
+              Tab(icon: Icon(Icons.menu_book_outlined, size: 18), text: tx('ملزمة')),
+              Tab(icon: Icon(Icons.assignment_outlined, size: 18), text: tx('امتحان')),
+              Tab(icon: Icon(Icons.upload_file_outlined, size: 18), text: tx('رفع ملفات')),
+              Tab(icon: Icon(Icons.support_agent_outlined, size: 18), text: tx('مساعد دكتور')),
             ],
           ),
           SizedBox(
@@ -188,7 +189,7 @@ class _AcademicGeneratorPageState extends ConsumerState<AcademicGeneratorPage> {
                   const SizedBox(height: 12),
                   DropdownButtonFormField<StudyMaterialType>(
                     initialValue: _materialType,
-                    decoration: InputDecoration(labelText: 'النوع'),
+                    decoration: InputDecoration(labelText: tx('النوع')),
                     items: [StudyMaterialType.notes, StudyMaterialType.practical, StudyMaterialType.pdf, StudyMaterialType.video]
                         .map((t) => DropdownMenuItem(value: t, child: AppText(t.label)))
                         .toList(),
@@ -212,7 +213,7 @@ class _AcademicGeneratorPageState extends ConsumerState<AcademicGeneratorPage> {
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     initialValue: _level,
-                    decoration: InputDecoration(labelText: 'الصعوبة'),
+                    decoration: InputDecoration(labelText: tx('الصعوبة')),
                     items: const [
                       DropdownMenuItem(value: 'easy', child: AppText('سهلة')),
                       DropdownMenuItem(value: 'medium', child: AppText('متوسطة')),

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../core/translations.dart';
 
 class ProgressPoint {
   final DateTime date;
@@ -115,12 +116,12 @@ class ProgressAnalytics {
     );
   }
 
-  static String achievementLabel(double value) => switch (value) {
+  static String achievementLabel(double value) => tx(switch (value) {
         >= 85 => 'متميز',
         >= 70 => 'جيد جداً',
         >= 50 => 'مقبول',
         _ => 'يحتاج متابعة',
-      };
+      });
 
   static Color achievementColor(double value) => switch (value) {
         >= 85 => const Color(0xFF1E9E6A),

@@ -46,3 +46,9 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Versioned / local release exports (upload these to GitHub Releases instead of committing duplicates)
+/releases/latest/
+/releases/linux/
+/releases/android/MyCIC-release-v*.apk
+/releases/ios/MyCIC-ios-source-v*.zip

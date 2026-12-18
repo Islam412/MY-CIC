@@ -150,6 +150,22 @@ class MockData {
       academicNumber: 'CI-EMP-006',
       joinedAt: DateTime(2021, 7, 1),
     ),
+    AppUser(
+      id: 'u_admin_owner',
+      name: 'مدير المعهد',
+      nameEn: 'Institute Owner',
+      email: 'owner@ci.edu.eg',
+      phone: '0100 000 0707',
+      role: AppRole.admin,
+      branch: Branch.both,
+      department: 'الإدارة العليا',
+      jobTitle: 'مالك الحساب ومدير النظام',
+      academicNumber: 'CI-EMP-007',
+      joinedAt: DateTime(2026, 12, 18),
+      passwordSalt: 'Iy-MhrNDCvIIhdZ6GkitOs1NSHOkM8Dc',
+      passwordHash: '4cd7c31ba02d06ce1404fa0bf5b0e02d966d871ac617ab047f36c2f6bb7584b6',
+      passwordUpdatedAt: DateTime(2026, 12, 18),
+    ),
   ];
 
   static final List<Course> courses = [
@@ -444,4 +460,105 @@ class MockData {
     GroupMessage(id: 'gm1', groupId: 'pg1', senderId: 'u_doctor_1', text: 'التزموا بموعد تسليم تصميم قاعدة البيانات يوم الخميس.', at: now.subtract(const Duration(hours: 8))),
     GroupMessage(id: 'gm2', groupId: 'pg1', senderId: 'u_student_1', text: 'تم تجهيز مخطط ER وسنرفعه غداً إن شاء الله.', at: now.subtract(const Duration(hours: 6))),
   ];
+
+  /// Reusable permission groups seeded for the administrator. Any of them can
+  /// be edited, removed or assigned to users from the permissions screen.
+  static final List<PermissionGroup> permissionGroups = [
+    PermissionGroup(
+      id: 'pg_academic_supervisor',
+      name: 'مشرف أكاديمي',
+      description: 'متابعة تطور الطلاب ودرجاتهم وحضورهم وإدارة التسجيل في المواد.',
+      permissions: const ['viewStudentProgress', 'viewAllGrades', 'manageStudentAttendance', 'viewAttendance', 'manageEnrollments', 'uploadMaterials'],
+      createdAt: now.subtract(const Duration(days: 40)),
+      updatedAt: now.subtract(const Duration(days: 40)),
+    ),
+    PermissionGroup(
+      id: 'pg_finance_officer',
+      name: 'مسؤول مالية',
+      description: 'إدارة الفواتير والمدفوعات وإرسال التذكيرات المالية.',
+      permissions: const ['managePayments', 'sendEmails', 'viewAttendance', 'manageOperations'],
+      createdAt: now.subtract(const Duration(days: 38)),
+      updatedAt: now.subtract(const Duration(days: 38)),
+    ),
+    PermissionGroup(
+      id: 'pg_support_lead',
+      name: 'قائد الدعم الفني',
+      description: 'إدارة تذاكر الدعم والمستخدمين ومراجعة سجل النشاط.',
+      permissions: const ['manageTickets', 'manageUsers', 'sendEmails', 'viewAuditLog'],
+      createdAt: now.subtract(const Duration(days: 35)),
+      updatedAt: now.subtract(const Duration(days: 35)),
+    ),
+    PermissionGroup(
+      id: 'pg_content_editor',
+      name: 'محرر محتوى',
+      description: 'نشر الأخبار ورفع الملازم وإدارة المحاضرات والميتنجات.',
+      permissions: const ['uploadMaterials', 'manageLectures', 'publishNews', 'manageMeetings'],
+      createdAt: now.subtract(const Duration(days: 32)),
+      updatedAt: now.subtract(const Duration(days: 32)),
+    ),
+    PermissionGroup(
+      id: 'pg_activity_coordinator',
+      name: 'منسق أنشطة ومشاريع',
+      description: 'متابعة مجموعات المشاريع والميتنجات وحضور الطلاب.',
+      permissions: const ['manageProjects', 'manageMeetings', 'viewAttendance', 'manageStudentAttendance'],
+      createdAt: now.subtract(const Duration(days: 30)),
+      updatedAt: now.subtract(const Duration(days: 30)),
+    ),
+  ];
+
+  /// Student-to-course registrations. Doctors only see students registered in
+  /// the courses they own.
+  static final List<Enrollment> enrollments = [
+    Enrollment(id: 'en1', studentId: 'u_student_1', courseId: 'c1', enrolledAt: now.subtract(const Duration(days: 42))),
+    Enrollment(id: 'en2', studentId: 'u_student_2', courseId: 'c1', enrolledAt: now.subtract(const Duration(days: 42))),
+    Enrollment(id: 'en3', studentId: 'u_student_5', courseId: 'c1', enrolledAt: now.subtract(const Duration(days: 41))),
+    Enrollment(id: 'en4', studentId: 'u_student_1', courseId: 'c2', enrolledAt: now.subtract(const Duration(days: 42))),
+    Enrollment(id: 'en5', studentId: 'u_student_5', courseId: 'c2', enrolledAt: now.subtract(const Duration(days: 40))),
+    Enrollment(id: 'en6', studentId: 'u_student_1', courseId: 'c5', enrolledAt: now.subtract(const Duration(days: 42))),
+    Enrollment(id: 'en7', studentId: 'u_student_2', courseId: 'c5', enrolledAt: now.subtract(const Duration(days: 42))),
+    Enrollment(id: 'en8', studentId: 'u_student_1', courseId: 'c3', enrolledAt: now.subtract(const Duration(days: 39))),
+    Enrollment(id: 'en9', studentId: 'u_student_5', courseId: 'c3', enrolledAt: now.subtract(const Duration(days: 39))),
+    Enrollment(id: 'en10', studentId: 'u_student_1', courseId: 'c4', enrolledAt: now.subtract(const Duration(days: 42))),
+    Enrollment(id: 'en11', studentId: 'u_student_3', courseId: 'c4', enrolledAt: now.subtract(const Duration(days: 42))),
+    Enrollment(id: 'en12', studentId: 'u_student_4', courseId: 'c4', enrolledAt: now.subtract(const Duration(days: 41))),
+    Enrollment(id: 'en13', studentId: 'u_student_3', courseId: 'c6', enrolledAt: now.subtract(const Duration(days: 41))),
+    Enrollment(id: 'en14', studentId: 'u_student_4', courseId: 'c6', enrolledAt: now.subtract(const Duration(days: 41))),
+  ];
+
+  static final List<StudentAttendance> studentAttendance = _seedStudentAttendance();
+
+  static final List<AuditLogEntry> auditLog = [
+    AuditLogEntry(id: 'al1', actorId: 'u_admin_1', action: 'تهيئة النظام', details: 'تم إنشاء الحساب الإداري ومجموعات الصلاحيات الافتراضية', at: now.subtract(const Duration(days: 30))),
+  ];
+
+  static List<StudentAttendance> _seedStudentAttendance() {
+    const statuses = [
+      AttendanceStatus.present,
+      AttendanceStatus.present,
+      AttendanceStatus.late,
+      AttendanceStatus.present,
+      AttendanceStatus.absent,
+      AttendanceStatus.present,
+      AttendanceStatus.leave,
+      AttendanceStatus.present,
+      AttendanceStatus.absent,
+      AttendanceStatus.present,
+    ];
+    final result = <StudentAttendance>[];
+    var index = 0;
+    for (final enrollment in enrollments) {
+      for (var i = 0; i < 8; i++) {
+        final status = statuses[(index + i * 3) % statuses.length];
+        result.add(StudentAttendance(
+          id: 'sa${++index}',
+          studentId: enrollment.studentId,
+          courseId: enrollment.courseId,
+          date: now.subtract(Duration(days: i * 4 + 1)),
+          status: status,
+          note: status == AttendanceStatus.absent ? 'غياب بدون إذن' : '',
+        ));
+      }
+    }
+    return result;
+  }
 }

@@ -50,13 +50,17 @@ class OperationsPage extends ConsumerWidget {
     });
 
     Widget money(String label, double value, Color color) => Card(
+          margin: EdgeInsets.zero,
           child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(children: [
+            padding: const EdgeInsets.all(12),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
               Icon(value >= 0 ? Icons.trending_up : Icons.trending_down, color: color, size: 20),
               const SizedBox(height: 6),
-              AppText('${value.toStringAsFixed(0)} ج.م', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: color)),
-              AppText(label, style: const TextStyle(fontSize: 10, color: AppColors.muted)),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: AppText('${value.toStringAsFixed(0)} ${tx('ج.م')}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: color)),
+              ),
+              AppText(label, style: const TextStyle(fontSize: 10, color: AppColors.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
             ]),
           ),
         );
@@ -104,7 +108,7 @@ class OperationsPage extends ConsumerWidget {
             final picked = await showDatePicker(context: context, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 730)), initialDate: DateTime.now().add(const Duration(days: 30)));
             if (picked != null) setState(() => nextMaintenance = picked);
           }),
-          DropdownButtonFormField<AssetStatus>(initialValue: status, decoration: InputDecoration(labelText: 'الحالة'), items: AssetStatus.values.map((v) => DropdownMenuItem(value: v, child: AppText(v.label))).toList(), onChanged: (v) => setState(() => status = v ?? status)),
+          DropdownButtonFormField<AssetStatus>(initialValue: status, decoration: InputDecoration(labelText: tx('الحالة')), items: AssetStatus.values.map((v) => DropdownMenuItem(value: v, child: AppText(v.label))).toList(), onChanged: (v) => setState(() => status = v ?? status)),
         ])),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const AppText('إلغاء')),
@@ -156,10 +160,10 @@ class OperationsPage extends ConsumerWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const AppText('بيانات سكن جامعي'),
         content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          DropdownButtonFormField<String>(initialValue: studentId, decoration: InputDecoration(labelText: 'الطالب'), items: students.map((u) => DropdownMenuItem(value: u.id, child: AppText(userName(u)))).toList(), onChanged: (v) => setState(() => studentId = v)),
+          DropdownButtonFormField<String>(initialValue: studentId, decoration: InputDecoration(labelText: tx('الطالب')), items: students.map((u) => DropdownMenuItem(value: u.id, child: AppText(userName(u)))).toList(), onChanged: (v) => setState(() => studentId = v)),
           const SizedBox(height: 10),
           input(university, 'الجامعة'), input(residence, 'السكن'), input(room, 'الغرفة'), input(cost, 'التكلفة الشهرية', type: TextInputType.number),
-          DropdownButtonFormField<HousingStatus>(initialValue: status, decoration: InputDecoration(labelText: 'الحالة'), items: HousingStatus.values.map((v) => DropdownMenuItem(value: v, child: AppText(v.label))).toList(), onChanged: (v) => setState(() => status = v ?? status)),
+          DropdownButtonFormField<HousingStatus>(initialValue: status, decoration: InputDecoration(labelText: tx('الحالة')), items: HousingStatus.values.map((v) => DropdownMenuItem(value: v, child: AppText(v.label))).toList(), onChanged: (v) => setState(() => status = v ?? status)),
         ])),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const AppText('إلغاء')),
@@ -178,25 +182,42 @@ class OperationsPage extends ConsumerWidget {
         padding: const EdgeInsets.only(bottom: 110),
         children: [
           const PageHeader(title: 'إدارة المعهد', subtitle: 'الربح والخسارة، المتطلبات، خطط التوسع، وأحوال الطلاب والسكن'),
-          const TabBar(isScrollable: true, tabs: [
-            Tab(icon: Icon(Icons.account_balance_wallet_outlined, size: 18), text: 'مالي'),
-            Tab(icon: Icon(Icons.inventory_2_outlined, size: 18), text: 'متطلبات'),
-            Tab(icon: Icon(Icons.expand_more_outlined, size: 18), text: 'توسع'),
-            Tab(icon: Icon(Icons.bed_outlined, size: 18), text: 'سكن وطلاب'),
+          TabBar(isScrollable: true, tabs: [
+            Tab(icon: Icon(Icons.account_balance_wallet_outlined, size: 18), text: tx('مالي')),
+            Tab(icon: Icon(Icons.inventory_2_outlined, size: 18), text: tx('متطلبات')),
+            Tab(icon: Icon(Icons.expand_more_outlined, size: 18), text: tx('توسع')),
+            Tab(icon: Icon(Icons.bed_outlined, size: 18), text: tx('سكن وطلاب')),
           ]),
           SizedBox(height: 640, child: TabBarView(children: [
             Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 0), child: ListView(children: [
-              Row(children: [money('إيرادات محصلة', income, AppColors.success), const SizedBox(width: 8), money('مصروفات', expenses, AppColors.danger), const SizedBox(width: 8), money('الصافي', net, net >= 0 ? AppColors.blue : AppColors.danger)]),
+              Row(children: [
+                Expanded(child: money('إيرادات محصلة', income, AppColors.success)),
+                const SizedBox(width: 8),
+                Expanded(child: money('مصروفات', expenses, AppColors.danger)),
+                const SizedBox(width: 8),
+                Expanded(child: money('الصافي', net, net >= 0 ? AppColors.blue : AppColors.danger)),
+              ]),
               const SizedBox(height: 12),
               FinanceOverviewCharts(payments: s.payments, expenses: s.expenses),
               const SizedBox(height: 12),
-              Row(children: [
-                Expanded(child: StatCard(label: 'نسبة التحصيل', value: '${collectionRate.toStringAsFixed(0)}%', icon: Icons.payments_outlined, color: AppColors.success)),
-                const SizedBox(width: 8),
-                Expanded(child: StatCard(label: 'هامش الربح', value: '${profitMargin.toStringAsFixed(0)}%', icon: Icons.trending_up_outlined, color: net >= 0 ? AppColors.blue : AppColors.danger)),
-                const SizedBox(width: 8),
-                Expanded(child: StatCard(label: 'متأخرات', value: outstanding.toStringAsFixed(0), icon: Icons.schedule_outlined, color: AppColors.warning, hint: 'ج.م')),
-              ]),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns = constraints.maxWidth >= 640 ? 3 : 2;
+                  return GridView.count(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisCount: columns,
+                    childAspectRatio: columns == 3 ? 1.55 : 1.35,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    children: [
+                      StatCard(label: 'نسبة التحصيل', value: '${collectionRate.toStringAsFixed(0)}%', icon: Icons.payments_outlined, color: AppColors.success),
+                      StatCard(label: 'هامش الربح', value: '${profitMargin.toStringAsFixed(0)}%', icon: Icons.trending_up_outlined, color: net >= 0 ? AppColors.blue : AppColors.danger),
+                      StatCard(label: 'متأخرات', value: outstanding.toStringAsFixed(0), icon: Icons.schedule_outlined, color: AppColors.warning, hint: 'ج.م'),
+                    ],
+                  );
+                },
+              ),
               const SizedBox(height: 12),
               QrCodeCard(
                 title: 'كود QR للتقرير المحاسبي',
@@ -212,7 +233,7 @@ class OperationsPage extends ConsumerWidget {
                 title: AppText(e.title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
                 subtitle: AppText('${e.category} · ${AppConfig.date(e.date)} · ${e.note}', style: const TextStyle(fontSize: 10, color: AppColors.muted)),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  AppText('${e.amount.toStringAsFixed(0)} ج.م', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.danger)),
+                  AppText('${e.amount.toStringAsFixed(0)} ${tx('ج.م')}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.danger)),
                   IconButton(onPressed: () => controller.deleteExpense(e.id), icon: const Icon(Icons.delete_outline, size: 16, color: AppColors.danger)),
                 ]),
               ))),
@@ -252,14 +273,14 @@ class OperationsPage extends ConsumerWidget {
                   subtitle: AppText('${a.category} · متوفر ${a.quantity} / مطلوب ${a.requiredQuantity} ${a.unit} · ${a.status.label}${a.nextMaintenance == null ? '' : ' · صيانة ${AppConfig.date(a.nextMaintenance!)}'}', style: TextStyle(fontSize: 10, color: color)),
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                     if (a.gap > 0) AppText('ناقص ${a.gap}', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: color)),
-                    IconButton(tooltip: 'تعديل الكمية', onPressed: () {
+                    IconButton(tooltip: tx('تعديل الكمية'), onPressed: () {
                       final q = TextEditingController(text: '${a.quantity}');
                       showDialog(context: context, builder: (context) => AlertDialog(title: AppText('تحديث ${a.name}'), content: AppTextField(label: 'الكمية المتوفرة', controller: q, keyboard: TextInputType.number), actions: [
                         TextButton(onPressed: () => Navigator.pop(context), child: const AppText('إلغاء')),
                         FilledButton(onPressed: () { controller.updateAsset(a.copyWithQuantity(int.tryParse(q.text) ?? a.quantity)); Navigator.pop(context); }, child: const AppText('حفظ')),
                       ]));
                     }, icon: const Icon(Icons.edit_outlined, size: 16)),
-                    IconButton(tooltip: 'حذف', onPressed: () => controller.deleteAsset(a.id), icon: const Icon(Icons.delete_outline, size: 16, color: AppColors.danger)),
+                    IconButton(tooltip: tx('حذف'), onPressed: () => controller.deleteAsset(a.id), icon: const Icon(Icons.delete_outline, size: 16, color: AppColors.danger)),
                   ]),
                 ));
               }),
@@ -271,7 +292,7 @@ class OperationsPage extends ConsumerWidget {
               Expanded(child: ListView(children: s.expansionPlans.map((p) => Card(child: ListTile(
                 leading: CircleAvatar(backgroundColor: AppColors.gold.withValues(alpha: 0.15), child: const Icon(Icons.expand_more, color: AppColors.gold, size: 18)),
                 title: AppText(p.title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-                subtitle: AppText('${p.target} · ${p.budget.toStringAsFixed(0)} ج.م · ${AppConfig.date(p.dueDate)} · ${p.note}', style: const TextStyle(fontSize: 10, color: AppColors.muted)),
+                subtitle: AppText('${p.target} · ${p.budget.toStringAsFixed(0)} ${tx('ج.م')} · ${AppConfig.date(p.dueDate)} · ${p.note}', style: const TextStyle(fontSize: 10, color: AppColors.muted)),
                 trailing: DropdownButton<PlanStatus>(value: p.status, items: PlanStatus.values.map((v) => DropdownMenuItem(value: v, child: AppText(v.label, style: const TextStyle(fontSize: 10)))).toList(), onChanged: (v) { if (v != null) controller.updatePlan(p.copyWithStatus(v)); }),
               ))).toList())),
             ])),
@@ -284,7 +305,7 @@ class OperationsPage extends ConsumerWidget {
                   return Card(child: ListTile(
                     leading: CircleAvatar(child: AppText(student.initials, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800))),
                     title: AppText(userName(student), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-                    subtitle: AppText('${h.university} · ${h.residence} · غرفة ${h.room} · ${h.monthlyCost.toStringAsFixed(0)} ج.م/شهر', style: const TextStyle(fontSize: 10, color: AppColors.muted)),
+                    subtitle: AppText('${h.university} · ${h.residence} · ${tx('غرفة')} ${h.room} · ${h.monthlyCost.toStringAsFixed(0)} ${tx('ج.م')}/${tx('شهر')}', style: const TextStyle(fontSize: 10, color: AppColors.muted)),
                     trailing: DropdownButton<HousingStatus>(value: h.status, items: HousingStatus.values.map((v) => DropdownMenuItem(value: v, child: AppText(v.label, style: const TextStyle(fontSize: 9)))).toList(), onChanged: (v) { if (v != null) controller.updateHousing(h.copyWithStatus(v)); }),
                   ));
                 }),

@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
@@ -12,8 +14,17 @@ import 'media_store.dart';
 class AiReply {
   final String text;
   final AiMode mode;
+  final String? provider;
+  final String? error;
+  final bool fallback;
 
-  const AiReply({required this.text, required this.mode});
+  const AiReply({
+    required this.text,
+    required this.mode,
+    this.provider,
+    this.error,
+    this.fallback = false,
+  });
 }
 
 class GeminiHttpException implements Exception {
@@ -44,20 +55,151 @@ class AiService {
   }) async {
     final language = appLocale.value.languageCode;
     final key = (apiKey ?? AppConfig.geminiApiKey).trim();
-    final selectedProvider = (provider ?? AppConfig.defaultAiProvider).trim();
-    if (key.isNotEmpty) {
+    // When no provider is passed explicitly the assistant stays local; the UI
+    // always passes the selected provider (defaults to the keyless free AI).
+    final chosen = (provider == null || provider.trim().isEmpty) ? 'local' : provider.trim();
+    if (chosen == 'local') {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      return _local(prompt, role, context, language, persona, attachments);
+    }
+    try {
+      final system = _systemPrompt(role, context, language, persona);
+      if (chosen == 'free') {
+        final text = await _askFree(prompt, language, history, attachments, model, system);
+        return AiReply(text: text, mode: AiMode.online, provider: chosen);
+      }
+      if (chosen == 'gemini') {
+        if (key.isEmpty) {
+          return _fallbackLocal(prompt, role, context, language, persona, attachments, chosen, 'أضف مفتاح Gemini من الإعدادات لتشغيل الردود الذكية');
+        }
+        final text = await _askGemini(prompt, language, history, attachments, key, model, system);
+        return AiReply(text: text, mode: AiMode.gemini, provider: chosen);
+      }
+      final preset = AppConfig.aiProviders[chosen] ?? AppConfig.aiProviders['custom']!;
+      final url = (baseUrl ?? '').trim().isEmpty ? (preset['baseUrl'] ?? '') : baseUrl!.trim();
+      final selectedModel = (model ?? '').trim().isEmpty ? (preset['model'] ?? '') : model!.trim();
+      if (key.isEmpty) {
+        return _fallbackLocal(prompt, role, context, language, persona, attachments, chosen, 'أضف مفتاح API من إعدادات كي لتشغيل هذا المزود');
+      }
+      final text = await _askOpenAiCompatible(prompt, language, history, attachments, key, url, selectedModel, system);
+      return AiReply(text: text, mode: AiMode.online, provider: chosen);
+    } catch (error) {
+      return _fallbackLocal(prompt, role, context, language, persona, attachments, chosen, _friendlyError(error));
+    }
+  }
+
+  AiReply _fallbackLocal(
+    String prompt,
+    AppRole role,
+    Map<String, String> context,
+    String language,
+    AiPersona? persona,
+    List<AiAttachment> attachments,
+    String provider,
+    String error,
+  ) {
+    final local = _local(prompt, role, context, language, persona, attachments);
+    return AiReply(
+      text: local.text,
+      mode: AiMode.local,
+      provider: provider,
+      error: error,
+      fallback: true,
+    );
+  }
+
+  /// Verifies the configured AI provider by sending a tiny real request.
+  /// Returns `null` when the connection works, or a friendly Arabic error.
+  Future<String?> testConnection({
+    required String provider,
+    required String apiKey,
+    required String baseUrl,
+    required String model,
+  }) async {
+    final language = appLocale.value.languageCode;
+    final probe = language == 'ar' ? 'اكتب كلمة واحدة فقط: تمام' : 'Reply with one word: OK';
+    final system = 'You are a connectivity test. Reply with one short word only.';
+    try {
+      if (provider == 'local') {
+        final reply = _local(probe, AppRole.student, const {}, language, null, const []);
+        return reply.text.trim().isEmpty ? 'تعذر تشغيل الوضع المحلي' : null;
+      }
+      final key = apiKey.trim();
+      if (provider == 'free') {
+        final text = await _askFree(probe, language, const [], const [], model, system);
+        return text.trim().isEmpty ? 'رد فارغ من المزود المجاني' : null;
+      }
+      if (provider == 'gemini') {
+        if (key.isEmpty) return 'أضف مفتاح Gemini أولاً';
+        final text = await _askGemini(probe, language, const [], const [], key, model, system);
+        return text.trim().isEmpty ? 'رد فارغ من Gemini' : null;
+      }
+      if (key.isEmpty) return 'أضف مفتاح API أولاً';
+      final preset = AppConfig.aiProviders[provider] ?? const {};
+      final url = baseUrl.trim().isEmpty ? (preset['baseUrl'] ?? '') : baseUrl.trim();
+      final selectedModel = model.trim().isEmpty ? (preset['model'] ?? '') : model.trim();
+      if (url.isEmpty) return 'أدخل رابط الـ API';
+      if (selectedModel.isEmpty) return 'أدخل اسم الموديل';
+      final text = await _askOpenAiCompatible(probe, language, const [], const [], key, url, selectedModel, system);
+      return text.trim().isEmpty ? 'رد فارغ من المزود' : null;
+    } catch (error) {
+      return _friendlyError(error);
+    }
+  }
+
+  String _friendlyError(Object error) {
+    if (error is GeminiHttpException) {
+      return switch (error.statusCode) {
+        400 => 'طلب غير صالح — راجع اسم الموديل أو الرابط (400)',
+        401 || 403 => 'مفتاح API غير صحيح أو غير مصرح (${error.statusCode})',
+        404 => 'الموديل أو الرابط غير موجود (404)',
+        429 => 'تم تجاوز الحد المجاني مؤقتاً، حاول بعد قليل (429)',
+        _ => 'خدمة الذكاء الاصطناعي غير متاحة حالياً (${error.statusCode})',
+      };
+    }
+    if (error is TimeoutException) return 'انتهت مهلة الاتصال بخدمة الذكاء الاصطناعي';
+    if (error is SocketException) return 'لا يوجد اتصال بالإنترنت حالياً';
+    if (error is FormatException) return 'استجابة غير متوقعة من مزود الذكاء الاصطناعي';
+    return 'تعذر الاتصال بالذكاء الاصطناعي، تم استخدام الرد المحلي';
+  }
+
+  Future<String> _askFree(
+    String prompt,
+    String language,
+    List<AiChatMessage> history,
+    List<AiAttachment> attachments,
+    String? preferredModel,
+    String system,
+  ) async {
+    Object? lastError;
+    for (final endpoint in AppConfig.freeAiEndpoints) {
       try {
-        final system = _systemPrompt(role, context, language, persona);
-        final text = selectedProvider == 'gemini'
-            ? await _askGemini(prompt, language, history, attachments, key, model, system)
-            : await _askOpenAiCompatible(prompt, language, history, attachments, key, baseUrl ?? '', model ?? '', system);
-        return AiReply(text: text, mode: selectedProvider == 'gemini' ? AiMode.gemini : AiMode.online);
-      } catch (_) {
-        return _local(prompt, role, context, language, persona, attachments);
+        final model = endpoint['model'] ?? '';
+        return await _askOpenAiCompatible(
+          prompt,
+          language,
+          history,
+          attachments,
+          '',
+          endpoint['baseUrl'] ?? '',
+          model.isEmpty ? (preferredModel ?? 'auto') : model,
+          system,
+          timeout: const Duration(seconds: 14),
+        );
+      } catch (error) {
+        lastError = error;
       }
     }
-    await Future<void>.delayed(const Duration(milliseconds: 380));
-    return _local(prompt, role, context, language, persona, attachments);
+    throw lastError ?? Exception('No free AI endpoint available');
+  }
+
+  String _cleanModelText(String text) {
+    var cleaned = text
+        .replaceAll(RegExp(r'<think>[\s\S]*?</think>', caseSensitive: false), '')
+        .replaceAll(RegExp(r'<reasoning>[\s\S]*?</reasoning>', caseSensitive: false), '')
+        .trim();
+    if (cleaned.isEmpty) cleaned = text.trim();
+    return cleaned;
   }
 
   String _systemPrompt(AppRole role, Map<String, String> context, String language, AiPersona? persona) {
@@ -162,8 +304,9 @@ class AiService {
     if (candidates.isEmpty) throw Exception('No candidates');
     final parts = (candidates.first['content'] as Map<String, dynamic>)['parts'] as List<dynamic>? ?? [];
     final text = parts.map((p) => p['text'] ?? '').join().toString().trim();
-    if (text.isEmpty) throw Exception('Empty response');
-    return text;
+    final cleaned = _cleanModelText(text);
+    if (cleaned.isEmpty) throw Exception('Empty response');
+    return cleaned;
   }
 
   Future<String> _askOpenAiCompatible(
@@ -174,10 +317,12 @@ class AiService {
     String apiKey,
     String baseUrl,
     String model,
-    String system,
-  ) async {
+    String system, {
+    Duration timeout = const Duration(seconds: 25),
+  }) async {
     final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
-    if (cleanBase.isEmpty || model.isEmpty) throw const GeminiHttpException(400);
+    final cleanModel = model.trim();
+    if (cleanBase.isEmpty || cleanModel.isEmpty) throw const GeminiHttpException(400);
     final names = attachments.map((a) => a.name).take(5).join(language == 'ar' ? '، ' : ', ');
     final attachmentNote = names.isEmpty
         ? ''
@@ -191,19 +336,22 @@ class AiService {
         if (m.text.trim().isNotEmpty) {'role': m.isUser ? 'user' : 'assistant', 'content': m.text},
       {'role': 'user', 'content': '$prompt$attachmentNote'},
     ];
+    final headers = <String, String>{'Content-Type': 'application/json'};
+    if (apiKey.trim().isNotEmpty) headers['Authorization'] = 'Bearer ${apiKey.trim()}';
     final response = await http
         .post(
           Uri.parse('$cleanBase/chat/completions'),
-          headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $apiKey'},
-          body: jsonEncode({'model': model, 'messages': messages, 'temperature': 0.6, 'max_tokens': 700}),
+          headers: headers,
+          body: jsonEncode({'model': cleanModel, 'messages': messages, 'temperature': 0.6, 'max_tokens': 700}),
         )
-        .timeout(const Duration(seconds: 25));
+        .timeout(timeout);
     if (response.statusCode != 200) throw GeminiHttpException(response.statusCode);
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     final choices = data['choices'] as List<dynamic>? ?? [];
     if (choices.isEmpty) throw Exception('No choices');
     final message = choices.first['message'] as Map<String, dynamic>? ?? {};
-    final text = (message['content'] ?? '').toString().trim();
+    final raw = (message['content'] ?? '').toString();
+    final text = _cleanModelText(raw);
     if (text.isEmpty) throw Exception('Empty response');
     return text;
   }

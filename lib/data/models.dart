@@ -1,8 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../core/locale_controller.dart';
+import '../core/translations.dart';
+
 import '../core/enums.dart';
 
 DateTime _date(dynamic v) => DateTime.tryParse(v?.toString() ?? '') ?? DateTime.now();
+
+List<String> _strings(dynamic value) {
+  if (value is! List) return const [];
+  return value.map((e) => e?.toString() ?? '').where((e) => e.trim().isNotEmpty).toList();
+}
 
 class AppUser {
   final String id;
@@ -23,6 +31,35 @@ class AppUser {
   final bool active;
   final DateTime joinedAt;
 
+  /// Authentication (local-first, salted SHA-256). Empty for legacy records
+  /// until they are migrated on first launch.
+  final String? passwordHash;
+  final String? passwordSalt;
+  final DateTime? passwordUpdatedAt;
+  final bool mustChangePassword;
+
+  /// Permission groups assigned by an administrator.
+  final List<String> permissionGroupIds;
+
+  /// Effective extra permissions (group union + direct grants). Kept in sync
+  /// by [AppController] so permission checks stay synchronous everywhere.
+  final List<String> permissions;
+
+  /// Permissions explicitly granted to this user (not inherited from a group).
+  final List<String> directPermissions;
+
+  /// Permissions explicitly denied to this user even if their role/group grants
+  /// them.
+  final List<String> deniedPermissions;
+
+  /// System tables/modules explicitly selected by an administrator for this
+  /// account. Empty keeps the default modules of the user's role.
+  final List<String> tableIds;
+
+  /// Effective table/module ids after combining role defaults, permission
+  /// groups and direct selections. Kept in sync by [AppController].
+  final List<String> tables;
+
   const AppUser({
     required this.id,
     required this.name,
@@ -41,6 +78,16 @@ class AppUser {
     this.cardBackBase64,
     this.active = true,
     required this.joinedAt,
+    this.passwordHash,
+    this.passwordSalt,
+    this.passwordUpdatedAt,
+    this.mustChangePassword = false,
+    this.permissionGroupIds = const [],
+    this.permissions = const [],
+    this.directPermissions = const [],
+    this.deniedPermissions = const [],
+    this.tableIds = const [],
+    this.tables = const [],
   });
 
   static String academicSeal(String id, String number) {
@@ -58,12 +105,16 @@ class AppUser {
     return role == AppRole.student ? 'CI-ST-$id' : 'CI-${role.code}-$id';
   }
 
-  String get initials => name
-      .trim()
-      .split(RegExp(r'\s+'))
-      .take(2)
-      .map((p) => p.isNotEmpty ? p[0] : '')
-      .join();
+  String get initials {
+    final english = appLocale.value.languageCode == 'en' && nameEn.trim().isNotEmpty;
+    final source = english ? nameEn : name;
+    return source
+        .trim()
+        .split(RegExp(r'\s+'))
+        .take(2)
+        .map((p) => p.isNotEmpty ? p[0] : '')
+        .join();
+  }
 
   String localizedName(String languageCode) {
     if (languageCode == 'en') return nameEn.trim().isEmpty ? name : nameEn;
@@ -88,6 +139,16 @@ class AppUser {
         'cardBackBase64': cardBackBase64,
         'active': active,
         'joinedAt': joinedAt.toIso8601String(),
+        'passwordHash': passwordHash,
+        'passwordSalt': passwordSalt,
+        'passwordUpdatedAt': passwordUpdatedAt?.toIso8601String(),
+        'mustChangePassword': mustChangePassword,
+        'permissionGroupIds': permissionGroupIds,
+        'permissions': permissions,
+        'directPermissions': directPermissions,
+        'deniedPermissions': deniedPermissions,
+        'tableIds': tableIds,
+        'tables': tables,
       };
 
   factory AppUser.fromJson(Map<String, dynamic> j) {
@@ -121,6 +182,16 @@ class AppUser {
       cardBackBase64: j['cardBackBase64'],
       active: j['active'] ?? true,
       joinedAt: _date(j['joinedAt']),
+      passwordHash: j['passwordHash']?.toString(),
+      passwordSalt: j['passwordSalt']?.toString(),
+      passwordUpdatedAt: j['passwordUpdatedAt'] == null ? null : _date(j['passwordUpdatedAt']),
+      mustChangePassword: j['mustChangePassword'] ?? false,
+      permissionGroupIds: _strings(j['permissionGroupIds']),
+      permissions: _strings(j['permissions']),
+      directPermissions: _strings(j['directPermissions']),
+      deniedPermissions: _strings(j['deniedPermissions']),
+      tableIds: _strings(j['tableIds']),
+      tables: _strings(j['tables']),
     );
   }
 
@@ -140,6 +211,16 @@ class AppUser {
     String? avatarBase64,
     String? cardFrontBase64,
     String? cardBackBase64,
+    String? passwordHash,
+    String? passwordSalt,
+    DateTime? passwordUpdatedAt,
+    bool? mustChangePassword,
+    List<String>? permissionGroupIds,
+    List<String>? permissions,
+    List<String>? directPermissions,
+    List<String>? deniedPermissions,
+    List<String>? tableIds,
+    List<String>? tables,
   }) =>
       AppUser(
         id: id,
@@ -159,6 +240,16 @@ class AppUser {
         cardBackBase64: cardBackBase64 ?? this.cardBackBase64,
         active: active ?? this.active,
         joinedAt: joinedAt,
+        passwordHash: passwordHash ?? this.passwordHash,
+        passwordSalt: passwordSalt ?? this.passwordSalt,
+        passwordUpdatedAt: passwordUpdatedAt ?? this.passwordUpdatedAt,
+        mustChangePassword: mustChangePassword ?? this.mustChangePassword,
+        permissionGroupIds: permissionGroupIds ?? this.permissionGroupIds,
+        permissions: permissions ?? this.permissions,
+        directPermissions: directPermissions ?? this.directPermissions,
+        deniedPermissions: deniedPermissions ?? this.deniedPermissions,
+        tableIds: tableIds ?? this.tableIds,
+        tables: tables ?? this.tables,
       );
 }
 
@@ -211,11 +302,11 @@ enum ColorSeed { blue, purple, teal, orange, green, red }
 enum LectureType { lecture, lab, tutorial }
 
 extension LectureTypeLabel on LectureType {
-  String get label => switch (this) {
+  String get label => tx(switch (this) {
         LectureType.lecture => 'محاضرة',
         LectureType.lab => 'لاب',
         LectureType.tutorial => 'تيتوريال',
-      };
+      });
 }
 
 class ScheduleItem {
@@ -851,13 +942,13 @@ class AiChatMessage {
 enum AppNotificationType { academic, finance, ticket, system, user }
 
 extension AppNotificationTypeX on AppNotificationType {
-  String get label => switch (this) {
+  String get label => tx(switch (this) {
         AppNotificationType.academic => 'أكاديمي',
         AppNotificationType.finance => 'مالي',
         AppNotificationType.ticket => 'دعم',
         AppNotificationType.system => 'نظام',
         AppNotificationType.user => 'مستخدمون',
-      };
+      });
 }
 
 class AppNotification {
@@ -921,11 +1012,11 @@ class AppNotification {
 enum MeetingState { scheduled, live, ended }
 
 extension MeetingStateX on MeetingState {
-  String get label => switch (this) {
+  String get label => tx(switch (this) {
         MeetingState.scheduled => 'قادمة',
         MeetingState.live => 'جارية الآن',
         MeetingState.ended => 'منتهية',
-      };
+      });
 }
 
 class Meeting {
@@ -1655,3 +1746,188 @@ int _mergedWatchSeconds(List<List<int>> ranges, int duration) {
   return total;
 }
 
+
+/// A reusable bundle of permissions created by an administrator. A user can be
+/// assigned to any number of groups; the effective grants are stored on the
+/// user record so permission checks remain synchronous.
+class PermissionGroup {
+  final String id;
+  final String name;
+  final String description;
+  final List<String> permissions;
+
+  /// System tables/modules granted to every member of this group.
+  final List<String> tableIds;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  const PermissionGroup({
+    required this.id,
+    required this.name,
+    this.description = '',
+    this.permissions = const [],
+    this.tableIds = const [],
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  int get count => permissions.length;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'description': description,
+        'permissions': permissions,
+        'tableIds': tableIds,
+        'createdAt': createdAt.toIso8601String(),
+        'updatedAt': updatedAt.toIso8601String(),
+      };
+
+  factory PermissionGroup.fromJson(Map<String, dynamic> j) => PermissionGroup(
+        id: j['id'] ?? '',
+        name: j['name'] ?? '',
+        description: j['description'] ?? '',
+        permissions: _strings(j['permissions']),
+        tableIds: _strings(j['tableIds']),
+        createdAt: _date(j['createdAt']),
+        updatedAt: _date(j['updatedAt']),
+      );
+
+  PermissionGroup copyWith({
+    String? name,
+    String? description,
+    List<String>? permissions,
+    List<String>? tableIds,
+    DateTime? updatedAt,
+  }) =>
+      PermissionGroup(
+        id: id,
+        name: name ?? this.name,
+        description: description ?? this.description,
+        permissions: permissions ?? this.permissions,
+        tableIds: tableIds ?? this.tableIds,
+        createdAt: createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+}
+
+/// Links a student to a course. Used by doctors to see exactly which students
+/// are registered in the courses they teach.
+class Enrollment {
+  final String id;
+  final String studentId;
+  final String courseId;
+  final DateTime enrolledAt;
+  final bool active;
+
+  const Enrollment({
+    required this.id,
+    required this.studentId,
+    required this.courseId,
+    required this.enrolledAt,
+    this.active = true,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'studentId': studentId,
+        'courseId': courseId,
+        'enrolledAt': enrolledAt.toIso8601String(),
+        'active': active,
+      };
+
+  factory Enrollment.fromJson(Map<String, dynamic> j) => Enrollment(
+        id: j['id'] ?? '',
+        studentId: j['studentId'] ?? '',
+        courseId: j['courseId'] ?? '',
+        enrolledAt: _date(j['enrolledAt']),
+        active: j['active'] ?? true,
+      );
+}
+
+/// Student attendance inside a specific course.
+class StudentAttendance {
+  final String id;
+  final String studentId;
+  final String courseId;
+  final DateTime date;
+  final AttendanceStatus status;
+  final String note;
+
+  const StudentAttendance({
+    required this.id,
+    required this.studentId,
+    required this.courseId,
+    required this.date,
+    this.status = AttendanceStatus.present,
+    this.note = '',
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'studentId': studentId,
+        'courseId': courseId,
+        'date': date.toIso8601String(),
+        'status': status.name,
+        'note': note,
+      };
+
+  factory StudentAttendance.fromJson(Map<String, dynamic> j) => StudentAttendance(
+        id: j['id'] ?? '',
+        studentId: j['studentId'] ?? '',
+        courseId: j['courseId'] ?? '',
+        date: _date(j['date']),
+        status: AttendanceStatus.values.firstWhere(
+          (s) => s.name == j['status'],
+          orElse: () => AttendanceStatus.present,
+        ),
+        note: j['note'] ?? '',
+      );
+
+  StudentAttendance copyWith({
+    DateTime? date,
+    AttendanceStatus? status,
+    String? note,
+  }) =>
+      StudentAttendance(
+        id: id,
+        studentId: studentId,
+        courseId: courseId,
+        date: date ?? this.date,
+        status: status ?? this.status,
+        note: note ?? this.note,
+      );
+}
+
+/// Append-only audit trail for sensitive administrative actions.
+class AuditLogEntry {
+  final String id;
+  final String actorId;
+  final String action;
+  final String details;
+  final DateTime at;
+
+  const AuditLogEntry({
+    required this.id,
+    required this.actorId,
+    required this.action,
+    this.details = '',
+    required this.at,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'actorId': actorId,
+        'action': action,
+        'details': details,
+        'at': at.toIso8601String(),
+      };
+
+  factory AuditLogEntry.fromJson(Map<String, dynamic> j) => AuditLogEntry(
+        id: j['id'] ?? '',
+        actorId: j['actorId'] ?? '',
+        action: j['action'] ?? '',
+        details: j['details'] ?? '',
+        at: _date(j['at']),
+      );
+}

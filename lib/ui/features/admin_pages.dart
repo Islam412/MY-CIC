@@ -1,14 +1,20 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/translations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/enums.dart';
 import '../../core/permissions.dart';
+import '../../core/system_tables.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
+import '../../services/auth_service.dart';
 import '../../state/app_controller.dart';
+import '../common/table_selector.dart';
 import '../common/widgets.dart';
 
 class PeoplePage extends ConsumerStatefulWidget {
@@ -44,6 +50,12 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
           title: 'إدارة المستخدمين',
           subtitle: 'الطلاب والدكاترة والإدارة والفرق في الفرعين',
           actions: [
+            if (Permissions.can(me, Permission.managePermissions))
+              IconButton(
+                tooltip: tx('الأدوار والصلاحيات'),
+                onPressed: () => context.go('/permissions'),
+                icon: const Icon(Icons.admin_panel_settings_outlined),
+              ),
             if (canManage)
               IconButton(tooltip: tx('إضافة مستخدم'), onPressed: () => _showAddUser(context, ref), icon: const Icon(Icons.person_add_alt)),
           ],
@@ -97,7 +109,7 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
                     subtitle: AppText('${u.email} · ${u.branch.label} · ${u.academicNumber ?? u.jobTitle ?? u.role.label}'),
                     trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                       IconButton(
-                        tooltip: 'نسخ الحساب الجامعي',
+                        tooltip: tx('نسخ الحساب الجامعي'),
                         onPressed: () async {
                           await Clipboard.setData(ClipboardData(text: u.email));
                           if (context.mounted) showMessage(context, 'تم نسخ الحساب الجامعي');
@@ -105,7 +117,7 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
                         icon: const Icon(Icons.alternate_email, size: 18, color: AppColors.muted),
                       ),
                       IconButton(
-                        tooltip: 'نسخ الرقم الأكاديمي',
+                        tooltip: tx('نسخ الرقم الأكاديمي'),
                         onPressed: u.academicNumber == null
                             ? null
                             : () async {
@@ -135,10 +147,13 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
                               ref.read(appProvider.notifier).updateUser(u.copyWith(active: !u.active));
                               showMessage(context, u.active ? 'تم إيقاف الحساب' : 'تم تفعيل الحساب');
                               setState(() {});
+                            } else if (v == 'permissions') {
+                              context.go('/permissions');
                             }
                           },
                           itemBuilder: (context) => [
                             PopupMenuItem(value: 'toggle', child: AppText(u.active ? 'إيقاف الحساب' : 'تفعيل الحساب')),
+                            const PopupMenuItem(value: 'permissions', child: AppText('الصلاحيات وكلمة المرور')),
                           ],
                         ),
                     ]),
@@ -151,63 +166,415 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
     );
   }
 
-  void _showAddUser(BuildContext context, WidgetRef ref) {
-    final name = TextEditingController();
-    final nameEn = TextEditingController();
-    final email = TextEditingController();
-    final phone = TextEditingController();
-    final dept = TextEditingController();
-    AppRole role = AppRole.student;
-    Branch branch = Branch.zayed;
-
-    showDialog(
+  Future<void> _showAddUser(BuildContext context, WidgetRef ref) async {
+    final message = await showDialog<String>(
       context: context,
-      builder: (context) => StatefulBuilder(builder: (context, setState) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const AppText('إضافة مستخدم'),
-          content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-            AppTextField(label: 'الاسم بالعربية', controller: name),
-            AppTextField(label: 'الاسم بالإنجليزية', controller: nameEn),
-            AppTextField(label: 'البريد الإلكتروني', controller: email, keyboard: TextInputType.emailAddress),
-            AppTextField(label: 'الهاتف', controller: phone, keyboard: TextInputType.phone),
-            const AppText('الرقم الأكاديمي سيولّد تلقائياً ولا يمكن تعديله.', style: TextStyle(fontSize: 11, color: AppColors.muted)),
-            AppTextField(label: 'القسم', controller: dept),
-            DropdownButtonFormField<AppRole>(
-              initialValue: role,
-              decoration: InputDecoration(labelText: tx('الدور')),
-              items: AppRole.values.map((r) => DropdownMenuItem(value: r, child: AppText(r.label))).toList(),
-              onChanged: (v) => setState(() => role = v!),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<Branch>(
-              initialValue: branch,
-              decoration: InputDecoration(labelText: tx('الفرع')),
-              items: Branch.values.map((b) => DropdownMenuItem(value: b, child: AppText(b.label))).toList(),
-              onChanged: (v) => setState(() => branch = v!),
-            ),
-          ])),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const AppText('إلغاء')),
-            FilledButton(onPressed: () {
-              if (name.text.trim().isEmpty || email.text.trim().isEmpty) return;
-              ref.read(appProvider.notifier).addUser(AppUser(
-                    id: newId(),
-                    name: name.text.trim(),
-                    nameEn: nameEn.text.trim().isEmpty ? name.text.trim() : nameEn.text.trim(),
-                    email: email.text.trim(),
-                    phone: phone.text.trim(),
-                    role: role,
-                    branch: branch,
-                    department: dept.text.trim(),
-                    joinedAt: DateTime.now(),
-                  ));
-              Navigator.pop(context);
-              showMessage(context, 'تمت إضافة المستخدم');
-            }, child: const AppText('إضافة')),
-          ],
-        );
-      }),
+      barrierDismissible: false,
+      builder: (_) => const _AddUserDialog(),
+    );
+    if (message != null && context.mounted) showMessage(context, message);
+  }
+}
+
+class _AddUserDialog extends ConsumerStatefulWidget {
+  const _AddUserDialog();
+
+  @override
+  ConsumerState<_AddUserDialog> createState() => _AddUserDialogState();
+}
+
+class _AddUserDialogState extends ConsumerState<_AddUserDialog> {
+  final _name = TextEditingController();
+  final _nameEn = TextEditingController();
+  final _email = TextEditingController();
+  final _phone = TextEditingController();
+  final _department = TextEditingController();
+  final _password = TextEditingController();
+  AppRole _role = AppRole.student;
+  Branch _branch = Branch.zayed;
+  bool _showPassword = false;
+  final Set<String> _groupIds = {};
+  final Set<String> _tableIds = {};
+  final Set<String> _permissionIds = {};
+
+  @override
+  void dispose() {
+    for (final controller in [_name, _nameEn, _email, _phone, _department, _password]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  String _generatePassword() {
+    const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+    const digits = '23456789';
+    final random = Random.secure();
+    final chars = <String>[
+      for (final source in [letters, letters, digits, '@#%'])
+        source[random.nextInt(source.length)],
+      for (var i = 0; i < 8; i++) '$letters$digits'[random.nextInt(letters.length + digits.length)],
+    ]..shuffle(random);
+    return chars.join();
+  }
+
+  void _submit() {
+    final name = _name.text.trim();
+    final email = _email.text.trim().toLowerCase();
+    if (name.isEmpty) {
+      showMessage(context, 'أدخل اسم المستخدم', error: true);
+      return;
+    }
+    if (email.isEmpty || !email.contains('@') || !email.contains('.')) {
+      showMessage(context, 'أدخل بريداً إلكترونياً صحيحاً', error: true);
+      return;
+    }
+    final state = ref.read(appProvider);
+    if (state.users.any((u) => u.email.toLowerCase() == email)) {
+      showMessage(context, 'هذا البريد الإلكتروني مسجل بالفعل', error: true);
+      return;
+    }
+    final password = _password.text;
+    if (password.isNotEmpty) {
+      final validation = AuthService.validatePassword(password);
+      if (validation != null) {
+        showMessage(context, validation, error: true);
+        return;
+      }
+    }
+    final tempPassword = password.isEmpty ? AuthService.defaultPasswordFor(_role) : password;
+    var user = AppUser(
+      id: newId(),
+      name: name,
+      nameEn: _nameEn.text.trim().isEmpty ? name : _nameEn.text.trim(),
+      email: email,
+      phone: _phone.text.trim(),
+      role: _role,
+      branch: _branch,
+      department: _department.text.trim(),
+      joinedAt: DateTime.now(),
+      permissionGroupIds: _groupIds.toList(),
+      directPermissions: _permissionIds.toList(),
+      tableIds: _tableIds.toList(),
+    );
+    if (password.isNotEmpty) {
+      user = AuthService.withPassword(user, password, mustChangePassword: false);
+    }
+    ref.read(appProvider.notifier).addUser(user);
+    Navigator.pop(
+      context,
+      'تم إنشاء حساب ${user.name} · البريد: $email · كلمة المرور: $tempPassword',
     );
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(appProvider);
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 20),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 660,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.92,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 10, 12),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: context.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(Icons.person_add_alt_1_rounded, color: context.primary, size: 20),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppText('إضافة مستخدم جديد', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                        AppText('أنشئ الحساب وحدد كلمة المرور والمجموعات والصلاحيات والجداول', style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: tx('إغلاق'),
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppTextField(label: 'الاسم بالعربية', controller: _name, prefixIcon: const Icon(Icons.badge_outlined, size: 18)),
+                    AppTextField(label: 'الاسم بالإنجليزية', controller: _nameEn, prefixIcon: const Icon(Icons.badge_outlined, size: 18)),
+                    AppTextField(
+                      label: 'البريد الإلكتروني',
+                      controller: _email,
+                      keyboard: TextInputType.emailAddress,
+                      prefixIcon: const Icon(Icons.alternate_email, size: 18),
+                    ),
+                    AppTextField(
+                      label: 'الهاتف',
+                      controller: _phone,
+                      keyboard: TextInputType.phone,
+                      prefixIcon: const Icon(Icons.phone_outlined, size: 18),
+                    ),
+                    AppTextField(label: 'القسم', controller: _department, prefixIcon: const Icon(Icons.apartment_outlined, size: 18)),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final roleField = DropdownButtonFormField<AppRole>(
+                          initialValue: _role,
+                          decoration: InputDecoration(labelText: tx('الدور')),
+                          items: AppRole.values.map((r) => DropdownMenuItem(value: r, child: AppText(r.label))).toList(),
+                          onChanged: (v) {
+                            if (v == null) return;
+                            setState(() => _role = v);
+                          },
+                        );
+                        final branchField = DropdownButtonFormField<Branch>(
+                          initialValue: _branch,
+                          decoration: InputDecoration(labelText: tx('الفرع')),
+                          items: Branch.values.map((b) => DropdownMenuItem(value: b, child: AppText(b.label))).toList(),
+                          onChanged: (v) {
+                            if (v == null) return;
+                            setState(() => _branch = v);
+                          },
+                        );
+                        if (constraints.maxWidth < 420) {
+                          return Column(children: [roleField, const SizedBox(height: 10), branchField]);
+                        }
+                        return Row(
+                          children: [
+                            Expanded(child: roleField),
+                            const SizedBox(width: 10),
+                            Expanded(child: branchField),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 4),
+                    const AppText(
+                      'الرقم الأكاديمي سيولّد تلقائياً ولا يمكن تعديله لاحقاً من الطالب.',
+                      style: TextStyle(fontSize: 10.5, color: AppColors.muted),
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: context.primary.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: context.borderColor),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const AppText('كلمة المرور', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 8),
+                          TextFormField(
+                            controller: _password,
+                            obscureText: !_showPassword,
+                            decoration: InputDecoration(
+                              hintText: tx('اتركها فارغة لتوليد كلمة مرور مؤقتة'),
+                              prefixIcon: const Icon(Icons.lock_outline, size: 18),
+                              suffixIcon: IconButton(
+                                tooltip: _showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور',
+                                icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18),
+                                onPressed: () => setState(() => _showPassword = !_showPassword),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: AppText(
+                                  _role == AppRole.admin
+                                      ? 'لحساب الإدارة تُمنح كل الصلاحيات والجداول تلقائياً.'
+                                      : 'إن تركتها فارغة سيُنشأ الحساب بكلمة مرور مؤقتة (${AuthService.defaultPasswordFor(_role)}) ويُطلب تغييرها لاحقاً.',
+                                  style: const TextStyle(fontSize: 10, color: AppColors.muted, height: 1.4),
+                                ),
+                              ),
+                              TextButton.icon(
+                                style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                                onPressed: () {
+                                  final generated = _generatePassword();
+                                  setState(() {
+                                    _password.text = generated;
+                                    _showPassword = true;
+                                  });
+                                },
+                                icon: const Icon(Icons.auto_awesome_outlined, size: 15),
+                                label: const AppText('توليد', style: TextStyle(fontSize: 11)),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 30),
+                    AppText('مجموعات الصلاحيات (${_groupIds.length})', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: context.primary)),
+                    const SizedBox(height: 8),
+                    if (state.permissionGroups.isEmpty)
+                      const AppText('لا توجد مجموعات صلاحيات بعد — يمكنك إنشاؤها من صفحة الأدوار والصلاحيات.', style: TextStyle(fontSize: 11, color: AppColors.muted))
+                    else
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: state.permissionGroups.map((group) {
+                          final selected = _groupIds.contains(group.id);
+                          return Tooltip(
+                            message: group.description.isEmpty ? group.name : group.description,
+                            child: FilterChip(
+                              selected: selected,
+                              showCheckmark: true,
+                              checkmarkColor: AppColors.doctor,
+                              selectedColor: AppColors.doctor.withValues(alpha: 0.14),
+                              visualDensity: VisualDensity.compact,
+                              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              side: BorderSide(color: selected ? AppColors.doctor.withValues(alpha: 0.4) : context.borderColor),
+                              avatar: const Icon(Icons.folder_shared_outlined, size: 15, color: AppColors.doctor),
+                              label: AppText('${group.name} · ${group.permissions.length}', style: const TextStyle(fontSize: 11)),
+                              onSelected: (value) => setState(() {
+                                if (value) {
+                                  _groupIds.add(group.id);
+                                } else {
+                                  _groupIds.remove(group.id);
+                                }
+                              }),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    const Divider(height: 30),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AppText('الجداول والوحدات المسموحة (${_tableIds.length})', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: context.primary)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    if (_role == AppRole.admin)
+                      const AppText('حساب الإدارة يفتح كل الجداول والوحدات تلقائياً.', style: TextStyle(fontSize: 10.5, color: AppColors.muted))
+                    else
+                      SystemTableSelector(
+                        selected: _tableIds,
+                        onChanged: (next) => setState(() {
+                          _tableIds
+                            ..clear()
+                            ..addAll(next);
+                        }),
+                        emptyHint: 'اترك التحديد فارغاً ليحصل الحساب على جداول دوره الافتراضية (${Tables.defaultIdsForRole(_role).length} وحدة)، أو اختر يدوياً أي جداول/وحدات تريد فتحها لهذا الحساب.',
+                      ),
+                    const Divider(height: 30),
+                    Theme(
+                      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                      child: ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        childrenPadding: const EdgeInsets.only(bottom: 8),
+                        shape: const Border(),
+                        collapsedShape: const Border(),
+                        title: Row(
+                          children: [
+                            Expanded(
+                              child: AppText('صلاحيات مباشرة إضافية (${_permissionIds.length})', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: context.primary)),
+                            ),
+                            const StatusChip('اختياري', AppColors.muted),
+                          ],
+                        ),
+                        subtitle: const AppText('تمنح الحساب صلاحيات محددة دون إنشاء مجموعة.', style: TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                        children: [
+                          for (final category in PermissionCategory.values) ...[
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8, bottom: 4),
+                              child: Row(
+                                children: [
+                                  Icon(category.icon, size: 14, color: _permissionColor(category)),
+                                  const SizedBox(width: 6),
+                                  AppText(category.label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: _permissionColor(category))),
+                                ],
+                              ),
+                            ),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: Permissions.grouped(category).map((permission) {
+                                final selected = _permissionIds.contains(permission.name);
+                                return FilterChip(
+                                  selected: selected,
+                                  showCheckmark: true,
+                                  checkmarkColor: _permissionColor(category),
+                                  selectedColor: _permissionColor(category).withValues(alpha: 0.14),
+                                  visualDensity: VisualDensity.compact,
+                                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  side: BorderSide(
+                                    color: selected ? _permissionColor(category).withValues(alpha: 0.35) : context.borderColor,
+                                  ),
+                                  label: AppText(permission.label, style: const TextStyle(fontSize: 10.5)),
+                                  onSelected: (value) => setState(() {
+                                    if (value) {
+                                      _permissionIds.add(permission.name);
+                                    } else {
+                                      _permissionIds.remove(permission.name);
+                                    }
+                                  }),
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const Divider(height: 1),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+                child: Row(
+                  children: [
+                    Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const AppText('إلغاء'))),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: FilledButton.icon(
+                        onPressed: _submit,
+                        icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                        label: const AppText('إنشاء الحساب'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Color _permissionColor(PermissionCategory category) => switch (category) {
+        PermissionCategory.administration => AppColors.admin,
+        PermissionCategory.academic => AppColors.blue,
+        PermissionCategory.analytics => AppColors.doctor,
+        PermissionCategory.finance => AppColors.finance,
+        PermissionCategory.support => AppColors.technical,
+        PermissionCategory.content => AppColors.gold,
+      };
 }

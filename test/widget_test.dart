@@ -14,11 +14,15 @@ import 'package:canadian_institute_app/data/mock_data.dart';
 import 'package:canadian_institute_app/data/models.dart';
 import 'package:canadian_institute_app/services/academic_number_service.dart';
 import 'package:canadian_institute_app/services/ai_service.dart';
+import 'package:canadian_institute_app/services/auth_service.dart';
 import 'package:canadian_institute_app/services/progress_analytics_service.dart';
+import 'package:canadian_institute_app/services/student_attendance_service.dart';
 import 'package:canadian_institute_app/state/app_controller.dart';
 import 'package:canadian_institute_app/ui/ai/ai_assistant_page.dart';
 import 'package:canadian_institute_app/ui/common/qr_code_widget.dart';
 import 'package:canadian_institute_app/ui/features/attendance_page.dart';
+import 'package:canadian_institute_app/ui/features/doctor_students_page.dart';
+import 'package:canadian_institute_app/ui/features/permissions_page.dart';
 import 'package:canadian_institute_app/ui/features/progress_analytics_page.dart';
 import 'package:canadian_institute_app/ui/features/student_pages.dart';
 import 'package:canadian_institute_app/ui/settings/appearance_page.dart';
@@ -364,5 +368,196 @@ void main() {
     ));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.textContaining('ملزمة اختبار'), findsOneWidget);
+  });
+
+  test('passwords are salted, hashed and verified', () {
+    final user = AuthService.withPassword(MockData.users.first, 'secret123');
+    expect(user.passwordSalt, isNotNull);
+    expect(user.passwordHash, isNotNull);
+    expect(user.passwordHash, isNot(contains('secret123')));
+    expect(AuthService.verify(user, 'secret123'), isTrue);
+    expect(AuthService.verify(user, 'wrong'), isFalse);
+    expect(AuthService.verify(user, 'Secret123'), isFalse);
+  });
+
+  test('legacy accounts migrate to hashed demo credentials', () {
+    final legacy = AppUser(
+      id: 'u_legacy',
+      name: 'Legacy Student',
+      email: 'legacy@ci.edu.eg',
+      phone: '',
+      role: AppRole.student,
+      branch: Branch.zayed,
+      department: 'CS',
+      joinedAt: DateTime(2026),
+    );
+    expect(legacy.passwordHash, isNull);
+    expect(AuthService.verify(legacy, AppConfig.demoPasswords[AppRole.student]!), isTrue);
+    final migrated = AuthService.ensureCredentials(legacy);
+    expect(migrated.passwordHash, isNotEmpty);
+    expect(migrated.passwordSalt, isNotEmpty);
+    expect(AuthService.verify(migrated, AppConfig.demoPasswords[AppRole.student]!), isTrue);
+    expect(AuthService.verify(migrated, '000000'), isFalse);
+  });
+
+  test('admin-created accounts get hashed default passwords and can log in', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final ctrl = container.read(appProvider.notifier);
+    expect(ctrl.login('admin@ci.edu.eg', AppConfig.demoPasswords[AppRole.admin]!), isNull);
+    ctrl.addUser(AppUser(
+      id: 'u_new',
+      name: 'طالب جديد',
+      email: 'new@ci.edu.eg',
+      phone: '',
+      role: AppRole.student,
+      branch: Branch.zayed,
+      department: 'CS',
+      joinedAt: DateTime.now(),
+    ));
+    final added = container.read(appProvider).users.firstWhere((u) => u.id == 'u_new');
+    expect(added.passwordHash, isNotEmpty);
+    expect(added.academicNumber, isNotEmpty);
+    expect(added.mustChangePassword, isTrue);
+    ctrl.logout();
+    expect(ctrl.login('new@ci.edu.eg', 'wrong-pass'), isNotNull);
+    expect(ctrl.login('new@ci.edu.eg', AppConfig.demoPasswords[AppRole.student]!), isNull);
+  });
+
+  test('password change verifies the current password and updates login', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final ctrl = container.read(appProvider.notifier);
+    expect(ctrl.login('student@ci.edu.eg', AppConfig.demoPasswords[AppRole.student]!), isNull);
+    final student = container.read(appProvider).currentUser!;
+    expect(ctrl.changePassword(student.id, 'wrong', 'newpass123'), isNotNull);
+    expect(ctrl.changePassword(student.id, AppConfig.demoPasswords[AppRole.student]!, '123'), isNotNull);
+    expect(ctrl.changePassword(student.id, AppConfig.demoPasswords[AppRole.student]!, 'newpass123'), isNull);
+    expect(container.read(appProvider).currentUser!.mustChangePassword, isFalse);
+    ctrl.logout();
+    expect(ctrl.login('student@ci.edu.eg', AppConfig.demoPasswords[AppRole.student]!), isNotNull);
+    expect(ctrl.login('student@ci.edu.eg', 'newpass123'), isNull);
+  });
+
+  test('permission groups grant and explicit denies revoke permissions', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final ctrl = container.read(appProvider.notifier);
+    expect(ctrl.login('admin@ci.edu.eg', AppConfig.demoPasswords[AppRole.admin]!), isNull);
+    final group = PermissionGroup(
+      id: 'pg_test',
+      name: 'مجموعة اختبار',
+      description: 'اختبار',
+      permissions: const ['managePayments', 'publishNews'],
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    );
+    expect(ctrl.savePermissionGroup(group), isTrue);
+    expect(container.read(appProvider).permissionGroups.any((g) => g.id == 'pg_test'), isTrue);
+
+    final target = container.read(appProvider).users.firstWhere((u) => u.role == AppRole.student);
+    expect(
+      ctrl.setUserPermissions(
+        target.id,
+        groupIds: const ['pg_test'],
+        directPermissions: const ['manageTickets'],
+        deniedPermissions: const ['publishNews'],
+      ),
+      isTrue,
+    );
+    final updated = container.read(appProvider).users.firstWhere((u) => u.id == target.id);
+    expect(updated.permissionGroupIds, contains('pg_test'));
+    expect(updated.permissions, contains('managePayments'));
+    expect(updated.permissions, contains('manageTickets'));
+    expect(updated.permissions, isNot(contains('publishNews')));
+    expect(Permissions.can(updated, Permission.managePayments), isTrue);
+    expect(Permissions.can(updated, Permission.manageTickets), isTrue);
+    expect(Permissions.can(updated, Permission.publishNews), isFalse);
+    expect(Permissions.can(updated, Permission.manageSchedule), isFalse);
+
+    expect(ctrl.deletePermissionGroup('pg_test'), isTrue);
+    final after = container.read(appProvider).users.firstWhere((u) => u.id == target.id);
+    expect(after.permissions, isNot(contains('managePayments')));
+    expect(after.permissions, contains('manageTickets'));
+  });
+
+  test('students cannot change permissions or save groups', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final ctrl = container.read(appProvider.notifier);
+    expect(ctrl.login('student@ci.edu.eg', AppConfig.demoPasswords[AppRole.student]!), isNull);
+    expect(ctrl.savePermissionGroup(PermissionGroup(
+      id: 'pg_denied',
+      name: 'مرفوضة',
+      permissions: const ['managePermissions'],
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    )), isFalse);
+    expect(ctrl.setUserPermissions('u_student_1', groupIds: const [], directPermissions: const ['manageUsers'], deniedPermissions: const []), isFalse);
+    expect(container.read(appProvider).permissionGroups.any((g) => g.id == 'pg_denied'), isFalse);
+  });
+
+  test('student attendance analytics compute attendance and absence rates', () {
+    final summary = StudentAttendanceAnalytics.summarize([
+      StudentAttendance(id: 'a1', studentId: 's1', courseId: 'c1', date: DateTime(2026, 1, 1), status: AttendanceStatus.present),
+      StudentAttendance(id: 'a2', studentId: 's1', courseId: 'c1', date: DateTime(2026, 1, 2), status: AttendanceStatus.late),
+      StudentAttendance(id: 'a3', studentId: 's1', courseId: 'c1', date: DateTime(2026, 1, 3), status: AttendanceStatus.present),
+      StudentAttendance(id: 'a4', studentId: 's1', courseId: 'c1', date: DateTime(2026, 1, 4), status: AttendanceStatus.absent),
+    ]);
+    expect(summary.total, 4);
+    expect(summary.attended, 3);
+    expect(summary.attendanceRate, closeTo(75, 0.01));
+    expect(summary.absenceRate, closeTo(25, 0.01));
+    final empty = StudentAttendanceAnalytics.summarize(const []);
+    expect(empty.total, 0);
+    expect(empty.attendanceRate, 0);
+  });
+
+  testWidgets('permissions page renders groups for administrators', (tester) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    expect(container.read(appProvider.notifier).login('admin@ci.edu.eg', AppConfig.demoPasswords[AppRole.admin]!), isNull);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: PermissionsPage())),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.textContaining('الأدوار والصلاحيات'), findsOneWidget);
+    expect(find.textContaining('مجموعات الصلاحيات'), findsWidgets);
+    expect(find.textContaining('مشرف أكاديمي'), findsWidgets);
+  });
+
+  testWidgets('doctor students page lists enrolled students and attendance rates', (tester) async {
+    tester.view.physicalSize = const Size(1400, 3200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    expect(container.read(appProvider.notifier).login('doctor@ci.edu.eg', AppConfig.demoPasswords[AppRole.doctor]!), isNull);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: DoctorStudentsPage())),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.textContaining('طلابي'), findsWidgets);
+    expect(find.textContaining('الطلاب المسجلون'), findsWidgets);
+    expect(find.textContaining('نسبة الحضور'), findsOneWidget);
+    // Students enrolled in the doctor's courses (c1, c2, c5) appear.
+    expect(find.text('محمد أحمد'), findsOneWidget);
+    expect(find.text('سارة مصطفى'), findsOneWidget);
+    expect(find.text('مريم كامل'), findsOneWidget);
+    // A student only registered in another doctor's courses is excluded.
+    expect(find.text('عمر عبد الرحمن'), findsNothing);
+
+    await tester.tap(find.text('محمد أحمد'));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.textContaining('توزيع الحضور والغياب'), findsOneWidget);
   });
 }

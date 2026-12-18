@@ -7,8 +7,19 @@ String _preset(String provider, String field) => AppConfig.aiProviders[provider]
 
 final aiProviderProvider = StateProvider<String>((ref) => LocalStore.read('ai.provider') ?? AppConfig.defaultAiProvider);
 final aiKeyProvider = StateProvider<String>((ref) => LocalStore.read('ai.key') ?? LocalStore.read('ai.gemini_key') ?? '');
-final aiBaseUrlProvider = StateProvider<String>((ref) => LocalStore.read('ai.base_url') ?? _preset(ref.read(aiProviderProvider), 'baseUrl'));
-final aiModelProvider = StateProvider<String>((ref) => LocalStore.read('ai.model') ?? LocalStore.read('ai.gemini_model') ?? AppConfig.geminiModel);
+final aiBaseUrlProvider = StateProvider<String>((ref) {
+  final provider = ref.read(aiProviderProvider);
+  final stored = LocalStore.read('ai.base_url');
+  if (stored != null && stored.isNotEmpty) return stored;
+  return _preset(provider, 'baseUrl');
+});
+final aiModelProvider = StateProvider<String>((ref) {
+  final provider = ref.read(aiProviderProvider);
+  final stored = LocalStore.read('ai.model');
+  if (stored != null && stored.isNotEmpty) return stored;
+  final preset = _preset(provider, 'model');
+  return preset.isEmpty ? AppConfig.geminiModel : preset;
+});
 
 final geminiKeyProvider = aiKeyProvider;
 final geminiModelProvider = aiModelProvider;

@@ -76,7 +76,7 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
         ),
         const SizedBox(height: 12),
         SectionTitle(
-          'سجلات ${doctor == null ? '' : userName(doctor)}',
+          '${tx('سجلات')} ${doctor == null ? '' : userName(doctor)}',
           trailing: isManager ? TextButton.icon(onPressed: () => _showRecordDialog(context, ref, doctorId), icon: const Icon(Icons.add, size: 16), label: const AppText('سجل جديد')) : null,
         ),
         if (records.isEmpty)
@@ -90,12 +90,12 @@ class _AttendancePageState extends ConsumerState<AttendancePage> {
                 child: ListTile(
                   leading: CircleAvatar(backgroundColor: _statusColor(r.status).withValues(alpha: 0.12), child: Icon(_statusIcon(r.status), color: _statusColor(r.status), size: 18)),
                   title: AppText('${AppConfig.date(r.date)} · ${course?.code ?? 'عام'}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-                  subtitle: AppText('${_time(r.checkIn)} ← ${_time(r.checkOut)} · ${r.hours.toStringAsFixed(1)} ساعة${r.note.isEmpty ? '' : ' · ${r.note}'}', style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                  subtitle: AppText('${_time(r.checkIn)} ← ${_time(r.checkOut)} · ${r.hours.toStringAsFixed(1)} ${tx('ساعة')}${r.note.isEmpty ? '' : ' · ${r.note}'}', style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                     StatusChip(r.status.label, _statusColor(r.status)),
                     if (isManager) ...[
-                      IconButton(tooltip: 'تعديل', icon: const Icon(Icons.edit_outlined, size: 17), onPressed: () => _showRecordDialog(context, ref, doctorId, existing: r)),
-                      IconButton(tooltip: 'حذف', icon: const Icon(Icons.delete_outline, size: 17, color: AppColors.danger), onPressed: () async {
+                      IconButton(tooltip: tx('تعديل'), icon: const Icon(Icons.edit_outlined, size: 17), onPressed: () => _showRecordDialog(context, ref, doctorId, existing: r)),
+                      IconButton(tooltip: tx('حذف'), icon: const Icon(Icons.delete_outline, size: 17, color: AppColors.danger), onPressed: () async {
                         final ok = await confirmAction(context, title: 'حذف السجل؟', message: 'سيتم حذف سجل الحضور نهائياً.');
                         if (ok) ref.read(appProvider.notifier).deleteDoctorAttendance(r.id);
                       }),

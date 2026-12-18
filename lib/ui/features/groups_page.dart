@@ -50,12 +50,12 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
           actions: [
             if (isManager) ...[
               IconButton(
-                tooltip: 'توزيع تلقائي',
+                tooltip: tx('توزيع تلقائي'),
                 icon: const Icon(Icons.auto_mode_outlined),
                 onPressed: () => _showDistributeDialog(context, ref, s, courses),
               ),
               IconButton(
-                tooltip: 'مجموعة جديدة',
+                tooltip: tx('مجموعة جديدة'),
                 icon: const Icon(Icons.add),
                 onPressed: () => _showCreateGroup(context, ref, s, courses),
               ),
@@ -125,7 +125,7 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
                         const SizedBox(width: 10),
                         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           AppText(g.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
-                          AppText('${course.code} · ${g.projectTitle.isEmpty ? course.name : g.projectTitle}', style: const TextStyle(fontSize: 10.5, color: AppColors.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                          AppText('${course.code} · ${tx(g.projectTitle.isEmpty ? course.name : g.projectTitle)}', style: const TextStyle(fontSize: 10.5, color: AppColors.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
                         ])),
                         StatusChip(g.status.label, _groupStatusColor(g.status)),
                       ]),
@@ -145,14 +145,25 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
                       ]),
                       const SizedBox(height: 10),
                       Row(children: [
-                        const Icon(Icons.flag_outlined, size: 14, color: AppColors.muted),
-                        const SizedBox(width: 5),
-                        AppText('${milestones.length} مرحلة', style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
-                        const SizedBox(width: 14),
-                        const Icon(Icons.chat_bubble_outline, size: 14, color: AppColors.muted),
-                        const SizedBox(width: 5),
-                        AppText('${s.groupMessages.where((m) => m.groupId == g.id).length} رسالة', style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
-                        const Spacer(),
+                        Expanded(
+                          child: Wrap(
+                            spacing: 14,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Row(mainAxisSize: MainAxisSize.min, children: [
+                                const Icon(Icons.flag_outlined, size: 14, color: AppColors.muted),
+                                const SizedBox(width: 5),
+                                AppText('${milestones.length} مرحلة', style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                              ]),
+                              Row(mainAxisSize: MainAxisSize.min, children: [
+                                const Icon(Icons.chat_bubble_outline, size: 14, color: AppColors.muted),
+                                const SizedBox(width: 5),
+                                AppText('${s.groupMessages.where((m) => m.groupId == g.id).length} رسالة', style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                              ]),
+                            ],
+                          ),
+                        ),
                         if (isManager)
                           PopupMenuButton<String>(
                             icon: const Icon(Icons.more_horiz, size: 18),
@@ -435,9 +446,9 @@ class _GroupDetailSheetState extends ConsumerState<GroupDetailSheet> {
     final progress = group.progress(s.milestones);
 
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(children: [
@@ -473,9 +484,9 @@ class _GroupDetailSheetState extends ConsumerState<GroupDetailSheet> {
           length: 2,
           child: Expanded(
             child: Column(children: [
-              const TabBar(tabs: [
-                Tab(icon: Icon(Icons.flag_outlined, size: 18), text: 'مراحل المشروع'),
-                Tab(icon: Icon(Icons.chat_bubble_outline, size: 18), text: 'جروب المجموعة'),
+              TabBar(tabs: [
+                Tab(icon: Icon(Icons.flag_outlined, size: 18), text: tx('مراحل المشروع')),
+                Tab(icon: Icon(Icons.chat_bubble_outline, size: 18), text: tx('جروب المجموعة')),
               ]),
               Expanded(
                 child: TabBarView(children: [
@@ -547,7 +558,7 @@ class _GroupDetailSheetState extends ConsumerState<GroupDetailSheet> {
                                       label: const AppText('مراجعة وتغذية راجعة'),
                                     )),
                                     IconButton(
-                                      tooltip: 'حذف المرحلة',
+                                      tooltip: tx('حذف المرحلة'),
                                       onPressed: () => controller.deleteMilestone(m.id),
                                       icon: const Icon(Icons.delete_outline, size: 17, color: AppColors.danger),
                                     ),
@@ -702,7 +713,7 @@ class _GroupDetailSheetState extends ConsumerState<GroupDetailSheet> {
           AppTextField(label: 'ملاحظات للطلاب', controller: feedback, maxLines: 3),
           DropdownButtonFormField<MilestoneStatus>(
             initialValue: status,
-            decoration: InputDecoration(labelText: 'حالة المرحلة'),
+            decoration: InputDecoration(labelText: tx('حالة المرحلة')),
             items: MilestoneStatus.values.map((v) => DropdownMenuItem(value: v, child: AppText(v.label))).toList(),
             onChanged: (v) => setState(() => status = v ?? status),
           ),

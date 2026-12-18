@@ -49,8 +49,9 @@ class _ProgressAnalyticsPageState extends ConsumerState<ProgressAnalyticsPage> {
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
             child: DropdownButtonFormField<String>(
               initialValue: studentId,
+              isExpanded: true,
               decoration: InputDecoration(labelText: tx('الطالب'), prefixIcon: const Icon(Icons.person_outline)),
-              items: students.map((u) => DropdownMenuItem(value: u.id, child: AppText(userName(u)))).toList(),
+              items: students.map((u) => DropdownMenuItem(value: u.id, child: AppText(userName(u), maxLines: 1, overflow: TextOverflow.ellipsis))).toList(),
               onChanged: (v) => setState(() => _studentId = v),
             ),
           ),
@@ -58,10 +59,11 @@ class _ProgressAnalyticsPageState extends ConsumerState<ProgressAnalyticsPage> {
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
             child: DropdownButtonFormField<String?>(
               initialValue: _courseId,
+              isExpanded: true,
               decoration: InputDecoration(labelText: tx('المادة'), prefixIcon: const Icon(Icons.menu_book_outlined)),
               items: [
                 const DropdownMenuItem<String?>(value: null, child: AppText('كل المواد')),
-                ...courses.map((c) => DropdownMenuItem<String?>(value: c.id, child: AppText('${c.code} · ${c.name}'))),
+                ...courses.map((c) => DropdownMenuItem<String?>(value: c.id, child: AppText('${c.code} · ${tx(c.name)}', maxLines: 1, overflow: TextOverflow.ellipsis))),
               ],
               onChanged: (v) => setState(() => _courseId = v),
             ),
@@ -69,13 +71,24 @@ class _ProgressAnalyticsPageState extends ConsumerState<ProgressAnalyticsPage> {
         ],
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-          child: Row(children: [
-            Expanded(child: StatCard(label: 'التقييم الكلي', value: '${overall.toStringAsFixed(0)}%', icon: Icons.insights_outlined, color: ProgressAnalytics.achievementColor(overall), hint: ProgressAnalytics.achievementLabel(overall))),
-            const SizedBox(width: 8),
-            Expanded(child: StatCard(label: 'المواد المتابعة', value: '${reports.length}', icon: Icons.book_outlined, color: AppColors.blue)),
-            const SizedBox(width: 8),
-            Expanded(child: StatCard(label: 'إجمالي الكويزات', value: '${reports.fold<int>(0, (sum, r) => sum + r.quizCount)}', icon: Icons.quiz_outlined, color: AppColors.gold)),
-          ]),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = constraints.maxWidth >= 640 ? 3 : 2;
+              return GridView.count(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisCount: columns,
+                childAspectRatio: columns == 3 ? 1.55 : 1.35,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                children: [
+                  StatCard(label: 'التقييم الكلي', value: '${overall.toStringAsFixed(0)}%', icon: Icons.insights_outlined, color: ProgressAnalytics.achievementColor(overall), hint: ProgressAnalytics.achievementLabel(overall)),
+                  StatCard(label: 'المواد المتابعة', value: '${reports.length}', icon: Icons.book_outlined, color: AppColors.blue),
+                  StatCard(label: 'إجمالي الكويزات', value: '${reports.fold<int>(0, (sum, r) => sum + r.quizCount)}', icon: Icons.quiz_outlined, color: AppColors.gold),
+                ],
+              );
+            },
+          ),
         ),
         if (!isStudent) ...[
           const SectionTitle('ترتيب الطلاب حسب الإنجاز'),
@@ -107,7 +120,7 @@ class _ProgressAnalyticsPageState extends ConsumerState<ProgressAnalyticsPage> {
                 Card(
                   child: ListTile(
                     leading: CircleAvatar(backgroundColor: AppColors.blue.withValues(alpha: 0.1), child: const Icon(Icons.trending_up, color: AppColors.blue, size: 19)),
-                    title: AppText('${p.courseCode} · ${p.courseName}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                    title: AppText('${p.courseCode} · ${tx(p.courseName)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
                     subtitle: AppText('امتحانات ${p.examCount} · كويزات ${p.quizCount} · محاضرات ${p.lecturesLabel}', style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
                     trailing: StatusChip(p.achievement, p.achievementColor),
                     onTap: () {
@@ -165,7 +178,7 @@ class _ProgressAnalyticsPageState extends ConsumerState<ProgressAnalyticsPage> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => Container(
-        decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
         clipBehavior: Clip.antiAlias,
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.92),
         child: ListView(

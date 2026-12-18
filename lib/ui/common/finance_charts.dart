@@ -79,11 +79,16 @@ class MonthlyBarsChart extends StatelessWidget {
       const SizedBox(height: 6),
       Row(children: months.map((m) => Expanded(child: AppText(m.label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 9.5, color: AppColors.muted)))).toList()),
       const SizedBox(height: 8),
-      const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        _LegendDot(color: AppColors.success, label: 'الإيرادات'),
-        SizedBox(width: 18),
-        _LegendDot(color: AppColors.danger, label: 'المصروفات'),
-      ]),
+      const Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 18,
+        runSpacing: 6,
+        children: [
+          _LegendDot(color: AppColors.success, label: 'الإيرادات'),
+          _LegendDot(color: AppColors.danger, label: 'المصروفات'),
+        ],
+      ),
     ]);
   }
 }
@@ -138,7 +143,7 @@ class ExpenseDonutChart extends StatelessWidget {
         children: categories.take(6).map((c) => Row(mainAxisSize: MainAxisSize.min, children: [
               Container(width: 8, height: 8, decoration: BoxDecoration(color: c.color, borderRadius: BorderRadius.circular(3))),
               const SizedBox(width: 5),
-              AppText('${c.label} ${(c.value / total * 100).toStringAsFixed(0)}%', style: const TextStyle(fontSize: 9.5, color: AppColors.muted)),
+              AppText('${tx(c.label)} ${(c.value / total * 100).toStringAsFixed(0)}%', style: const TextStyle(fontSize: 9.5, color: AppColors.muted)),
             ])).toList(),
       ),
     ]);

@@ -61,10 +61,10 @@ class AttendanceOverviewCharts extends StatelessWidget {
   Widget build(BuildContext context) {
     final summary = AttendanceAnalytics.summarize(records);
     final slices = <(String, int, Color)>[
-      ('حاضر', summary.present, AppColors.success),
-      ('متأخر', summary.late, AppColors.gold),
-      ('غائب', summary.absent, AppColors.danger),
-      ('إجازة', summary.leave, AppColors.blue),
+      (tx('حاضر'), summary.present, AppColors.success),
+      (tx('متأخر'), summary.late, AppColors.gold),
+      (tx('غائب'), summary.absent, AppColors.danger),
+      (tx('إجازة'), summary.leave, AppColors.blue),
     ].where((s) => s.$2 > 0).toList();
 
     return Column(children: [
@@ -84,7 +84,7 @@ class AttendanceOverviewCharts extends StatelessWidget {
             Wrap(spacing: 12, runSpacing: 6, children: slices.map((s) => Row(mainAxisSize: MainAxisSize.min, children: [
                   Container(width: 9, height: 9, decoration: BoxDecoration(color: s.$3, borderRadius: BorderRadius.circular(3))),
                   const SizedBox(width: 5),
-                  AppText('${s.$1} ${s.$2}', style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
+                  AppText('${tx(s.$1)} ${s.$2}', style: const TextStyle(fontSize: 10.5, color: AppColors.muted)),
                 ])).toList()),
           ]),
         ),
@@ -100,7 +100,7 @@ class AttendanceOverviewCharts extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
                       Expanded(child: AppText(m.$1, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800))),
-                      AppText('حضور ${m.$2} · غياب ${m.$3}', style: const TextStyle(fontSize: 10, color: AppColors.muted)),
+                      AppText('${tx('حضور')} ${m.$2} · ${tx('غياب')} ${m.$3}', style: const TextStyle(fontSize: 10, color: AppColors.muted)),
                     ]),
                     const SizedBox(height: 6),
                     ClipRRect(
@@ -149,7 +149,7 @@ class _AttendanceDonutPainter extends CustomPainter {
     final text = TextSpan(
       text: total.toString(),
       style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.text),
-      children: const [TextSpan(text: '\nسجل', style: TextStyle(fontSize: 10, color: AppColors.muted))],
+      children: [TextSpan(text: '\n${tx('سجل')}', style: const TextStyle(fontSize: 10, color: AppColors.muted))],
     );
     final textPainter = TextPainter(text: text, textAlign: TextAlign.center, textDirection: TextDirection.rtl)..layout();
     textPainter.paint(canvas, center - Offset(textPainter.width / 2, textPainter.height / 2));

@@ -81,20 +81,37 @@ class MeetingsPage extends ConsumerWidget {
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         AppText(m.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 3),
-                        AppText('${course.name} · ${userName(doctor)}', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                        AppText('${tx(course.name)} · ${userName(doctor)}', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
                       ])),
                       StatusChip(tx(m.state.label), stateColor),
                     ]),
                     const SizedBox(height: 12),
-                    Row(children: [
-                      Icon(Icons.calendar_today_outlined, size: 15, color: AppColors.muted),
-                      const SizedBox(width: 6),
-                      AppText('${AppConfig.date(m.startsAt)} · ${AppConfig.time(TimeOfDay.fromDateTime(m.startsAt))}', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
-                      const SizedBox(width: 12),
-                      Icon(Icons.schedule_outlined, size: 15, color: AppColors.muted),
-                      const SizedBox(width: 6),
-                      AppText('${m.durationMinutes} دقيقة', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
-                    ]),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.calendar_today_outlined, size: 15, color: AppColors.muted),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: AppText(
+                              '${AppConfig.date(m.startsAt)} · ${AppConfig.time(TimeOfDay.fromDateTime(m.startsAt))}',
+                              style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ]),
+                        Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.schedule_outlined, size: 15, color: AppColors.muted),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: AppText('${m.durationMinutes} دقيقة', style: const TextStyle(fontSize: 11, color: AppColors.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                          ),
+                        ]),
+                      ],
+                    ),
                     const SizedBox(height: 12),
                     Row(children: [
                       Expanded(child: OutlinedButton.icon(
@@ -322,7 +339,7 @@ class LecturesPage extends ConsumerWidget {
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         AppText(v.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 3),
-                        AppText('${course.name} · ${v.description}', style: const TextStyle(fontSize: 11, color: AppColors.muted), maxLines: 2),
+                        AppText('${tx(course.name)} · ${tx(v.description)}', style: const TextStyle(fontSize: 11, color: AppColors.muted), maxLines: 2),
                       ])),
                     ]),
                     const SizedBox(height: 12),
@@ -570,7 +587,7 @@ class _VideoPlayerPageState extends ConsumerState<VideoPlayerPage> {
               ]),
               const SizedBox(height: 8),
               AppText(
-                '${tx('تمت المشاهدة')}: ${progress?.watchedLabel ?? '00:00'} / ${_durationLabel(widget.video.durationSeconds)} · استماع فعلي: ${progress?.actualLabel ?? '00:00'}',
+                '${tx('تمت المشاهدة')}: ${progress?.watchedLabel ?? '00:00'} / ${_durationLabel(widget.video.durationSeconds)} · ${tx('استماع فعلي')}: ${progress?.actualLabel ?? '00:00'}',
                 style: const TextStyle(fontSize: 11, color: AppColors.muted),
               ),
             ]),

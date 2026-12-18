@@ -1,17 +1,50 @@
 import 'package:flutter/material.dart';
 
 import 'enums.dart';
+import 'locale_controller.dart';
 
 class AppConfig {
   static const String appName = 'My CIC';
+  static const String appVersion = '1.7.0+11';
   static const String appNameEn = 'Canadian Institute Egypt';
   static const String tagline = 'منصة واحدة لكل أفراد المعهد';
 
   static const bool demoMode = true;
 
   static const String geminiApiKey = '';
-  static const String defaultAiProvider = 'gemini';
+  static const String defaultAiProvider = 'free';
+
+  /// Keyless OpenAI-compatible endpoints used by the built-in free AI mode.
+  /// They are tried in order; if all fail Ki falls back to the local replies.
+  static const List<Map<String, String>> freeAiEndpoints = [
+    {
+      'label': 'Wikimedia Qwen',
+      'baseUrl': 'https://api.wikimedia.org/service/lw/inference/v1/models/llm-qwen3-14b/openai/v1',
+      'model': 'llm-qwen3-14b',
+    },
+    {
+      'label': 'FLM',
+      'baseUrl': 'https://flm.stonech.at/v1',
+      'model': 'auto',
+    },
+    {
+      'label': 'Free AI',
+      'baseUrl': 'https://api.apiaifree.com/v1',
+      'model': 'free-ai',
+    },
+  ];
+
   static const Map<String, Map<String, String>> aiProviders = {
+    'free': {
+      'label': 'ذكاء اصطناعي مجاني فوري (بدون مفتاح)',
+      'baseUrl': 'https://api.wikimedia.org/service/lw/inference/v1/models/llm-qwen3-14b/openai/v1',
+      'model': 'llm-qwen3-14b',
+    },
+    'local': {
+      'label': 'محلي فقط (بدون إنترنت)',
+      'baseUrl': '',
+      'model': '',
+    },
     'gemini': {
       'label': 'Google Gemini',
       'baseUrl': 'https://generativelanguage.googleapis.com/v1beta',
@@ -66,6 +99,7 @@ class AppConfig {
   static String time(TimeOfDay t) =>
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
-  static String money(double value) =>
-      '${value.toStringAsFixed(0)} ج.م';
+  static String get currency => appLocale.value.languageCode == 'en' ? 'EGP' : 'ج.م';
+
+  static String money(double value) => '${value.toStringAsFixed(0)} $currency';
 }
