@@ -5,7 +5,7 @@ import 'locale_controller.dart';
 
 class AppConfig {
   static const String appName = 'My CIC';
-  static const String appVersion = '1.7.0+11';
+  static const String appVersion = '1.8.0+12';
   static const String appNameEn = 'Canadian Institute Egypt';
   static const String tagline = 'منصة واحدة لكل أفراد المعهد';
 
@@ -23,14 +23,20 @@ class AppConfig {
       'model': 'llm-qwen3-14b',
     },
     {
+      'label': 'Free AI',
+      'baseUrl': 'https://api.apiaifree.com/v1',
+      'model': 'free-ai',
+    },
+    {
       'label': 'FLM',
       'baseUrl': 'https://flm.stonech.at/v1',
       'model': 'auto',
     },
     {
-      'label': 'Free AI',
-      'baseUrl': 'https://api.apiaifree.com/v1',
-      'model': 'free-ai',
+      'label': 'Pollinations',
+      'baseUrl': 'https://text.pollinations.ai/openai',
+      'chatUrl': 'https://text.pollinations.ai/openai',
+      'model': 'openai',
     },
   ];
 

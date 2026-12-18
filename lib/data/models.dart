@@ -961,6 +961,13 @@ class AppNotification {
   final String? targetUserId;
   final AppRole? targetRole;
 
+  /// In-app page opened when the notification is tapped (for example `/exams`).
+  final String? route;
+
+  /// Per-user read receipts so role-targeted notifications can be marked read
+  /// independently by each account.
+  final List<String> readBy;
+
   const AppNotification({
     required this.id,
     required this.title,
@@ -970,7 +977,17 @@ class AppNotification {
     this.isRead = false,
     this.targetUserId,
     this.targetRole,
+    this.route,
+    this.readBy = const [],
   });
+
+  bool isReadBy(String? userId) => isRead || (userId != null && readBy.contains(userId));
+
+  AppNotification markRead(String? userId) {
+    if (userId == null) return copyWith(isRead: true);
+    if (readBy.contains(userId)) return this;
+    return copyWith(readBy: [...readBy, userId]..sort());
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -981,6 +998,8 @@ class AppNotification {
         'isRead': isRead,
         'targetUserId': targetUserId,
         'targetRole': targetRole?.code,
+        'route': route,
+        'readBy': readBy,
       };
 
   factory AppNotification.fromJson(Map<String, dynamic> j) => AppNotification(
@@ -995,9 +1014,11 @@ class AppNotification {
         isRead: j['isRead'] ?? false,
         targetUserId: j['targetUserId'],
         targetRole: j['targetRole'] == null ? null : AppRole.fromCode(j['targetRole']),
+        route: j['route'],
+        readBy: _strings(j['readBy']),
       );
 
-  AppNotification copyWith({bool? isRead}) => AppNotification(
+  AppNotification copyWith({bool? isRead, String? route, List<String>? readBy}) => AppNotification(
         id: id,
         title: title,
         body: body,
@@ -1006,6 +1027,8 @@ class AppNotification {
         isRead: isRead ?? this.isRead,
         targetUserId: targetUserId,
         targetRole: targetRole,
+        route: route ?? this.route,
+        readBy: readBy ?? this.readBy,
       );
 }
 

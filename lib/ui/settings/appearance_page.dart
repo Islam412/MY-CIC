@@ -6,6 +6,7 @@ import '../../core/animations.dart';
 import '../../core/appearance_controller.dart';
 import '../../core/config.dart';
 import '../../core/locale_controller.dart';
+import '../../core/notification_settings.dart';
 import '../../core/sound_controller.dart';
 import '../../core/theme.dart';
 import '../../core/translations.dart';
@@ -296,6 +297,7 @@ class AppearancePage extends ConsumerWidget {
                   gradient: dark ? LinearGradient(colors: [accent.withValues(alpha: 0.16), Colors.transparent]) : null,
                 ),
                 child: SwitchListTile(
+                  key: const Key('dark-mode-switch'),
                   value: dark,
                   onChanged: (value) => setDarkMode(ref, value),
                   secondary: Container(
@@ -338,6 +340,24 @@ class AppearancePage extends ConsumerWidget {
                   AppText('المعهد الكندي — مصر', style: TextStyle(fontSize: 14 * scale, fontWeight: FontWeight.w700)),
                 ]),
               ),
+            ),
+          ),
+        ),
+        SectionTitle(tx('الإشعارات')),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+          child: Card(
+            child: SwitchListTile(
+              key: const Key('system-notifications-switch'),
+              value: ref.watch(systemNotificationsProvider),
+              onChanged: (value) => setSystemNotifications(ref, value),
+              secondary: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+                child: Icon(Icons.notifications_active_outlined, color: accent),
+              ),
+              title: const AppText('إشعارات النظام', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+              subtitle: const AppText('إظهار الإشعارات وتنبيهات الأحداث على شريط النظام', style: TextStyle(fontSize: 11, color: AppColors.muted)),
             ),
           ),
         ),

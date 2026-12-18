@@ -72,7 +72,7 @@ build_app.bat             :: الاثنان معًا
 | المنصة | المسار |
 |---|---|
 | Android APK | `releases/android/MyCIC-release.apk` (والنسخة الأصلية في `build/app/outputs/flutter-apk/app-release.apk`) |
-| Linux | `releases/linux/MyCIC-linux-x64/` و`releases/linux/MyCIC-linux-x64-v1.7.0+11.tar.gz` |
+| Linux | `releases/linux/MyCIC-linux-x64/` و`releases/linux/MyCIC-linux-x64-v1.8.0+12.tar.gz` |
 | Windows | `build/windows/x64/runner/Release/` |
 | macOS | `releases/macos/MyCIC.app` |
 | iOS | `build/ios/iphoneos/` |
@@ -104,7 +104,7 @@ build_app.bat             :: الاثنان معًا
 ### iOS
 - macOS + Xcode + CocoaPods (أو Swift Package Manager كما هو مهيأ في المشروع).
 - البناء بدون توقيع عبر `./build_app.sh ios` للنشر التجريبي يحتاج إعداد Signing في Xcode.
-- **حزمة مصدر iOS الجاهزة للنقل إلى Mac:** `releases/ios/MyCIC-ios-source-v1.7.0+11.zip` (وتحديث `releases/ios/MyCIC-ios-source.zip`) وتشمل `ios/` بأيقونات CIC الجديدة و`LaunchScreen` الداكن، و`lib/` و`assets/` و`pubspec.*`.
+- **حزمة مصدر iOS الجاهزة للنقل إلى Mac:** `releases/ios/MyCIC-ios-source-v1.8.0+12.zip` (وتحديث `releases/ios/MyCIC-ios-source.zip`) وتشمل `ios/` بأيقونات CIC الجديدة و`LaunchScreen` الداكن، و`lib/` و`assets/` و`pubspec.*`.
 - على macOS: فُكّ الضغط ثم `flutter pub get` ثم `flutter build ios --release --no-codesign`، وبعدها افتح `ios/Runner.xcworkspace` واضبط Team وBundle ID ثم Archive/Export IPA. لا يمكن إنشاء IPA على Linux لأن Xcode يعمل على macOS فقط.
 
 ### Web (اختياري)
@@ -127,13 +127,13 @@ flutter run -d <device>
 
 ---
 
-## 4.1) مخرجات الإصدار الحالي `1.7.0+11`
+## 4.1) مخرجات الإصدار الحالي `1.8.0+12`
 
 | المنصة | الملف |
 |---|---|
-| Android APK | `releases/android/MyCIC-release.apk` و`releases/android/MyCIC-release-v1.7.0+11.apk` |
-| Linux | `releases/linux/MyCIC-linux-x64/` و`releases/linux/MyCIC-linux-x64-v1.7.0+11.tar.gz` |
-| iOS (source للأرشيف على Mac) | `releases/ios/MyCIC-ios-source-v1.7.0+11.zip` |
+| Android APK | `releases/android/MyCIC-release.apk` و`releases/android/MyCIC-release-v1.8.0+12.apk` |
+| Linux | `releases/linux/MyCIC-linux-x64/` و`releases/linux/MyCIC-linux-x64-v1.8.0+12.tar.gz` |
+| iOS (source للأرشيف على Mac) | `releases/ios/MyCIC-ios-source-v1.8.0+12.zip` |
 | أيقونات التطبيق | مولّدة عبر `python3 tool/generate_brand_icons.py` من أصول `docs/branding/*.svg` |
 
 ---

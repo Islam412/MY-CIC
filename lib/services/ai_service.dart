@@ -65,7 +65,7 @@ class AiService {
     try {
       final system = _systemPrompt(role, context, language, persona);
       if (chosen == 'free') {
-        final text = await _askFree(prompt, language, history, attachments, model, system);
+        final text = await _askFree(prompt, language, history, attachments, model, system, preferredBaseUrl: baseUrl);
         return AiReply(text: text, mode: AiMode.online, provider: chosen);
       }
       if (chosen == 'gemini') {
@@ -126,7 +126,7 @@ class AiService {
       }
       final key = apiKey.trim();
       if (provider == 'free') {
-        final text = await _askFree(probe, language, const [], const [], model, system);
+        final text = await _askFree(probe, language, const [], const [], model, system, preferredBaseUrl: baseUrl);
         return text.trim().isEmpty ? 'رد فارغ من المزود المجاني' : null;
       }
       if (provider == 'gemini') {
@@ -163,35 +163,106 @@ class AiService {
     return 'تعذر الاتصال بالذكاء الاصطناعي، تم استخدام الرد المحلي';
   }
 
+  Future<String> _tryFreeEndpoint(
+    Map<String, String> endpoint,
+    String prompt,
+    String language,
+    List<AiChatMessage> history,
+    List<AiAttachment> attachments,
+    String? preferredModel,
+    String system, {
+    Duration timeout = const Duration(seconds: 16),
+  }) {
+    final model = (endpoint['model'] ?? '').trim();
+    return _askOpenAiCompatible(
+      prompt,
+      language,
+      history,
+      attachments,
+      '',
+      endpoint['baseUrl'] ?? '',
+      model.isEmpty ? (preferredModel ?? 'auto') : model,
+      system,
+      chatUrl: endpoint['chatUrl'],
+      timeout: timeout,
+    );
+  }
+
+  /// Tries the preferred free endpoint first (if one is configured), then
+  /// races the remaining keyless endpoints in parallel so the fastest healthy
+  /// provider answers. Falls back to local replies only when all fail.
   Future<String> _askFree(
     String prompt,
     String language,
     List<AiChatMessage> history,
     List<AiAttachment> attachments,
     String? preferredModel,
-    String system,
-  ) async {
-    Object? lastError;
+    String system, {
+    String? preferredBaseUrl,
+  }) async {
+    final preferredBase = (preferredBaseUrl ?? '').trim();
+    Map<String, String>? preferred;
+    final backups = <Map<String, String>>[];
     for (final endpoint in AppConfig.freeAiEndpoints) {
+      if (preferredBase.isNotEmpty && _normalizedBase(endpoint['baseUrl'] ?? '') == _normalizedBase(preferredBase)) {
+        preferred ??= endpoint;
+      } else {
+        backups.add(endpoint);
+      }
+    }
+    if (preferredBase.isNotEmpty && preferred == null) {
+      // The user configured a custom free endpoint in the base URL field.
+      preferred = {
+        'label': 'Custom free endpoint',
+        'baseUrl': preferredBase,
+        'model': (preferredModel ?? '').trim(),
+      };
+    }
+
+    Object? lastError;
+    if (preferred != null) {
       try {
-        final model = endpoint['model'] ?? '';
-        return await _askOpenAiCompatible(
-          prompt,
-          language,
-          history,
-          attachments,
-          '',
-          endpoint['baseUrl'] ?? '',
-          model.isEmpty ? (preferredModel ?? 'auto') : model,
-          system,
-          timeout: const Duration(seconds: 14),
-        );
+        return await _tryFreeEndpoint(preferred, prompt, language, history, attachments, preferredModel, system, timeout: const Duration(seconds: 14));
       } catch (error) {
         lastError = error;
       }
     }
-    throw lastError ?? Exception('No free AI endpoint available');
+    if (backups.isEmpty) {
+      throw lastError ?? Exception('No free AI endpoint available');
+    }
+
+    final completer = Completer<String>();
+    var remaining = backups.length;
+    Object? raceError = lastError;
+    void finishError(Object error) {
+      raceError = error;
+      remaining--;
+      if (remaining <= 0 && !completer.isCompleted) {
+        completer.completeError(raceError ?? Exception('No free AI endpoint available'));
+      }
+    }
+
+    for (final endpoint in backups) {
+      Future<void>.microtask(() async {
+        try {
+          final text = await _tryFreeEndpoint(endpoint, prompt, language, history, attachments, preferredModel, system, timeout: const Duration(seconds: 18));
+          if (!completer.isCompleted && text.trim().isNotEmpty) {
+            completer.complete(text);
+          } else if (!completer.isCompleted) {
+            finishError(Exception('Empty free AI response'));
+          }
+        } catch (error) {
+          if (!completer.isCompleted) finishError(error);
+        }
+      });
+    }
+    return completer.future.timeout(
+      const Duration(seconds: 22),
+      onTimeout: () => throw (raceError ?? TimeoutException('Free AI timeout')),
+    );
   }
+
+  String _normalizedBase(String url) => url.trim().replaceAll(RegExp(r'/+$'), '').toLowerCase();
 
   String _cleanModelText(String text) {
     var cleaned = text
@@ -318,11 +389,13 @@ class AiService {
     String baseUrl,
     String model,
     String system, {
+    String? chatUrl,
     Duration timeout = const Duration(seconds: 25),
   }) async {
     final cleanBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
     final cleanModel = model.trim();
-    if (cleanBase.isEmpty || cleanModel.isEmpty) throw const GeminiHttpException(400);
+    final targetUrl = (chatUrl ?? '').trim().isNotEmpty ? chatUrl!.trim() : (cleanBase.isEmpty ? '' : '$cleanBase/chat/completions');
+    if (targetUrl.isEmpty || cleanModel.isEmpty) throw const GeminiHttpException(400);
     final names = attachments.map((a) => a.name).take(5).join(language == 'ar' ? '، ' : ', ');
     final attachmentNote = names.isEmpty
         ? ''
@@ -336,11 +409,15 @@ class AiService {
         if (m.text.trim().isNotEmpty) {'role': m.isUser ? 'user' : 'assistant', 'content': m.text},
       {'role': 'user', 'content': '$prompt$attachmentNote'},
     ];
-    final headers = <String, String>{'Content-Type': 'application/json'};
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'User-Agent': 'MyCIC/1.7 (Flutter; Canadian Institute Egypt)',
+    };
     if (apiKey.trim().isNotEmpty) headers['Authorization'] = 'Bearer ${apiKey.trim()}';
     final response = await http
         .post(
-          Uri.parse('$cleanBase/chat/completions'),
+          Uri.parse(targetUrl),
           headers: headers,
           body: jsonEncode({'model': cleanModel, 'messages': messages, 'temperature': 0.6, 'max_tokens': 700}),
         )

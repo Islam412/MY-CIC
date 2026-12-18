@@ -97,7 +97,7 @@ class AppState {
         emailTemplates: MockData.emailTemplates,
         sentEmails: MockData.sentEmails,
         chat: const [],
-        notifications: const [],
+        notifications: MockData.notifications,
         meetings: MockData.meetings,
         lectureVideos: MockData.lectureVideos,
         videoProgress: MockData.videoProgress,
@@ -165,7 +165,7 @@ class AppController extends Notifier<AppState> {
       emailTemplates: _readList<EmailTemplate>('emailTemplates', EmailTemplate.fromJson, s.emailTemplates, seedEmpty: true),
       sentEmails: _readList<SentEmail>('sentEmails', SentEmail.fromJson, s.sentEmails, seedEmpty: true),
       chat: _readList<AiChatMessage>('chat', AiChatMessage.fromJson, const []),
-      notifications: _readList<AppNotification>('notifications', AppNotification.fromJson, s.notifications, seedEmpty: true),
+      notifications: _readList<AppNotification>('notifications', AppNotification.fromJson, s.notifications),
       meetings: _readList<Meeting>('meetings', Meeting.fromJson, s.meetings, seedEmpty: true),
       lectureVideos: _readList<LectureVideo>('lectureVideos', LectureVideo.fromJson, s.lectureVideos, seedEmpty: true),
       videoProgress: _readList<VideoProgress>('videoProgress', VideoProgress.fromJson, s.videoProgress, seedEmpty: true),
@@ -551,6 +551,7 @@ class AppController extends Notifier<AppState> {
     AppNotificationType type, {
     String? targetUserId,
     AppRole? targetRole,
+    String? route,
   }) {
     final item = AppNotification(
       id: _uuid.v4(),
@@ -560,62 +561,87 @@ class AppController extends Notifier<AppState> {
       createdAt: DateTime.now(),
       targetUserId: targetUserId,
       targetRole: targetRole,
+      route: route,
     );
     state = _copy(notifications: [item, ...state.notifications]);
     _write('notifications', state.notifications);
+    if (LocalStore.read('notifications.enabled') == '0') return;
     NotificationService.instance.show(
-      id: DateTime.now().millisecondsSinceEpoch.remainder(100000),
       title: title,
       body: body,
+      type: type,
+      route: route,
       sound: LocalStore.read('sound.notification') ?? 'tone_chime',
     );
   }
 
-  void markNotificationRead(String id) => _updateNotifications(
-        state.notifications.map((n) => n.id == id ? n.copyWith(isRead: true) : n).toList(),
-      );
+  bool _visibleTo(AppNotification n, AppUser user) =>
+      (n.targetUserId == null || n.targetUserId == user.id) &&
+      (n.targetRole == null || n.targetRole == user.role);
 
-  void markAllNotificationsRead() => _updateNotifications(
-        state.notifications.map((n) => n.copyWith(isRead: true)).toList(),
-      );
+  void markNotificationRead(String id, {String? userId}) {
+    final uid = userId ?? state.currentUser?.id;
+    if (uid == null) return;
+    _updateNotifications(state.notifications.map((n) => n.id == id ? n.markRead(uid) : n).toList());
+  }
 
-  void clearNotifications() => _updateNotifications(const []);
+  void markAllNotificationsRead({String? userId}) {
+    final actor = state.currentUser;
+    final uid = userId ?? actor?.id;
+    if (uid == null) return;
+    _updateNotifications(state.notifications.map((n) {
+      final visible = actor != null ? _visibleTo(n, actor) : (n.targetUserId == null || n.targetUserId == uid);
+      return visible ? n.markRead(uid) : n;
+    }).toList());
+  }
+
+  void clearNotifications({AppUser? user}) {
+    final actor = user ?? state.currentUser;
+    if (actor == null) {
+      _updateNotifications(const []);
+      return;
+    }
+    _updateNotifications(state.notifications.where((n) => !_visibleTo(n, actor)).toList());
+  }
+
+  void deleteNotification(String id) => _updateNotifications(
+        state.notifications.where((n) => n.id != id).toList(),
+      );
 
   void _updateNotifications(List<AppNotification> items) {
     state = _copy(notifications: items);
     _write('notifications', items);
   }
 
-  List<AppNotification> notificationsFor(AppUser user) => state.notifications
-      .where((n) => n.targetUserId == null || n.targetUserId == user.id)
-      .where((n) => n.targetRole == null || n.targetRole == user.role)
-      .toList();
+  List<AppNotification> notificationsFor(AppUser user) =>
+      state.notifications.where((n) => _visibleTo(n, user)).toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-  int unreadCount(AppUser user) => notificationsFor(user).where((n) => !n.isRead).length;
+  int unreadCount(AppUser user) => notificationsFor(user).where((n) => !n.isReadBy(user.id)).length;
 
   void addExam(Exam exam) {
     _commit(_copy(exams: [...state.exams, exam]));
-    notify('امتحان جديد', 'تم إنشاء امتحان: ${exam.title}', AppNotificationType.academic, targetRole: AppRole.student);
+    notify('امتحان جديد', 'تم إنشاء امتحان: ${exam.title}', AppNotificationType.academic, targetRole: AppRole.student, route: '/exams');
   }
 
   void updateExam(Exam exam) {
     _commit(_copy(exams: state.exams.map((e) => e.id == exam.id ? exam : e).toList()));
-    notify('تحديث امتحان', 'تم تحديث: ${exam.title} · ${exam.status.label}', AppNotificationType.academic, targetRole: AppRole.student);
+    notify('تحديث امتحان', 'تم تحديث: ${exam.title} · ${exam.status.label}', AppNotificationType.academic, targetRole: AppRole.student, route: '/exams');
   }
 
   void deleteExam(String id) {
     _commit(_copy(exams: state.exams.where((e) => e.id != id).toList()));
-    notify('حذف امتحان', 'تم حذف امتحان من النظام', AppNotificationType.academic, targetRole: AppRole.student);
+    notify('حذف امتحان', 'تم حذف امتحان من النظام', AppNotificationType.academic, targetRole: AppRole.student, route: '/exams');
   }
 
   void addMaterial(StudyMaterial material) {
     _commit(_copy(materials: [...state.materials, material]));
-    notify('ملزمة جديدة', 'تم رفع: ${material.title}', AppNotificationType.academic);
+    notify('ملزمة جديدة', 'تم رفع: ${material.title}', AppNotificationType.academic, route: '/materials');
   }
 
   void deleteMaterial(String id) {
     _commit(_copy(materials: state.materials.where((m) => m.id != id).toList()));
-    notify('حذف ملزمة', 'تم حذف إحدى الملازم', AppNotificationType.academic);
+    notify('حذف ملزمة', 'تم حذف إحدى الملازم', AppNotificationType.academic, route: '/materials');
   }
 
   void submitExam(String examId, Map<String, String> answers) {
@@ -637,8 +663,8 @@ class AppController extends Notifier<AppState> {
       needsManualReview: result.needsReview,
     );
     _commit(_copy(submissions: [...state.submissions, submission]));
-    notify('تم تسليم الامتحان', 'استلمنا إجابتك على: ${exam.title}', AppNotificationType.academic, targetUserId: uid);
-    notify('تسليم جديد', 'تم تسليم إجابة تحتاج مراجعتك', AppNotificationType.academic, targetRole: AppRole.doctor);
+    notify('تم تسليم الامتحان', 'استلمنا إجابتك على: ${exam.title}', AppNotificationType.academic, targetUserId: uid, route: '/exams');
+    notify('تسليم جديد', 'تم تسليم إجابة تحتاج مراجعتك', AppNotificationType.academic, targetRole: AppRole.doctor, route: '/submissions');
     if (fullyAuto) {
       _commit(_copy(grades: [
         ...state.grades,
@@ -679,12 +705,12 @@ class AppController extends Notifier<AppState> {
         ? [...state.grades, gradeRecord]
         : state.grades.map((g) => g == state.grades[existing] ? gradeRecord : g).toList();
     _commit(_copy(submissions: updated, grades: grades));
-    notify('تم رصد درجتك', '${target.studentId} · ${grade.toStringAsFixed(0)}/${exam.totalMarks.toStringAsFixed(0)}', AppNotificationType.academic, targetUserId: target.studentId);
+    notify('تم رصد درجتك', '${target.studentId} · ${grade.toStringAsFixed(0)}/${exam.totalMarks.toStringAsFixed(0)}', AppNotificationType.academic, targetUserId: target.studentId, route: '/grades');
   }
 
   void addPayment(Payment payment) {
     _commit(_copy(payments: [...state.payments, payment]));
-    notify('فاتورة جديدة', '${payment.description} · ${payment.amount.toStringAsFixed(0)} ج.م', AppNotificationType.finance, targetUserId: payment.studentId);
+    notify('فاتورة جديدة', '${payment.description} · ${payment.amount.toStringAsFixed(0)} ج.م', AppNotificationType.finance, targetUserId: payment.studentId, route: '/payments');
   }
 
   void updatePayment(String id, PaymentStatus status, {String? method}) {
@@ -699,33 +725,33 @@ class AppController extends Notifier<AppState> {
     _commit(_copy(payments: payments));
     if (status == PaymentStatus.paid) {
       final target = state.payments.firstWhere((p) => p.id == id);
-      notify('تم تسجيل الدفع', 'تم استلام دفعتك بنجاح', AppNotificationType.finance, targetUserId: target.studentId);
+      notify('تم تسجيل الدفع', 'تم استلام دفعتك بنجاح', AppNotificationType.finance, targetUserId: target.studentId, route: '/payments');
     }
   }
 
   void addNews(NewsItem item) {
     _commit(_copy(news: [item, ...state.news]));
-    notify('خبر جديد', item.title, AppNotificationType.system);
+    notify('خبر جديد', item.title, AppNotificationType.system, route: '/news');
   }
 
   void deleteNews(String id) => _commit(_copy(news: state.news.where((n) => n.id != id).toList()));
 
   void addTicket(SupportTicket ticket) {
     _commit(_copy(tickets: [ticket, ...state.tickets]));
-    notify('تذكرة جديدة', ticket.subject, AppNotificationType.ticket, targetRole: AppRole.technical);
-    notify('تم استلام طلبك', 'رقم التذكرة: ${ticket.id.substring(0, 6)}', AppNotificationType.ticket, targetUserId: ticket.createdBy);
+    notify('تذكرة جديدة', ticket.subject, AppNotificationType.ticket, targetRole: AppRole.technical, route: '/tickets');
+    notify('تم استلام طلبك', 'رقم التذكرة: ${ticket.id.substring(0, 6)}', AppNotificationType.ticket, targetUserId: ticket.createdBy, route: '/tickets');
   }
 
   void updateTicket(String id, TicketStatus status) {
     final ticket = state.tickets.firstWhere((t) => t.id == id);
     _commit(_copy(tickets: state.tickets.map((t) => t.id == id ? t.copyWith(status: status) : t).toList()));
-    notify('تحديث التذكرة', '${ticket.subject} · ${status.label}', AppNotificationType.ticket, targetUserId: ticket.createdBy);
+    notify('تحديث التذكرة', '${ticket.subject} · ${status.label}', AppNotificationType.ticket, targetUserId: ticket.createdBy, route: '/tickets');
   }
 
   void replyTicket(String id, String message) {
     final ticket = state.tickets.firstWhere((t) => t.id == id);
     _commit(_copy(tickets: state.tickets.map((t) => t.id == id ? t.copyWith(messages: [...t.messages, message], status: TicketStatus.inProgress) : t).toList()));
-    notify('رد على تذكرتك', '${ticket.subject}: $message', AppNotificationType.ticket, targetUserId: ticket.createdBy);
+    notify('رد على تذكرتك', '${ticket.subject}: $message', AppNotificationType.ticket, targetUserId: ticket.createdBy, route: '/tickets');
   }
 
   void addUser(AppUser user) {
@@ -739,7 +765,7 @@ class AppController extends Notifier<AppState> {
     }
     locked = _syncPermissions(locked, state.permissionGroups);
     _commit(_copy(users: [...state.users, locked]));
-    notify('مستخدم جديد', 'انضم ${locked.name} إلى المعهد', AppNotificationType.user, targetRole: AppRole.admin);
+    notify('مستخدم جديد', 'انضم ${locked.name} إلى المعهد', AppNotificationType.user, targetRole: AppRole.admin, route: '/people');
     _audit('إضافة مستخدم', 'تم إنشاء حساب ${locked.name} (${locked.role.label})');
   }
 
@@ -761,7 +787,7 @@ class AppController extends Notifier<AppState> {
       locked.add(item);
     }
     _commit(_copy(users: [...state.users, ...locked]));
-    notify('مستخدمون جدد', 'تمت إضافة ${locked.length} حساب جديد', AppNotificationType.user, targetRole: AppRole.admin);
+    notify('مستخدمون جدد', 'تمت إضافة ${locked.length} حساب جديد', AppNotificationType.user, targetRole: AppRole.admin, route: '/people');
     _audit('إضافة مستخدمين', 'تمت إضافة ${locked.length} حساباً جديداً عبر الاستيراد');
   }
 
@@ -823,7 +849,7 @@ class AppController extends Notifier<AppState> {
 
   void addMeeting(Meeting meeting) {
     _commit(_copy(meetings: [...state.meetings, meeting]));
-    notify('ميتنج جديد', meeting.title, AppNotificationType.academic, targetRole: AppRole.student);
+    notify('ميتنج جديد', meeting.title, AppNotificationType.academic, targetRole: AppRole.student, route: '/meetings');
   }
 
   void updateMeeting(Meeting meeting) {
@@ -834,7 +860,7 @@ class AppController extends Notifier<AppState> {
 
   void addScheduleItem(ScheduleItem item) {
     _commit(_copy(schedule: [...state.schedule, item]));
-    notify('تحديث الجدول', '${item.dayLabel} · ${item.room}', AppNotificationType.academic, targetRole: AppRole.student);
+    notify('تحديث الجدول', '${item.dayLabel} · ${item.room}', AppNotificationType.academic, targetRole: AppRole.student, route: '/schedule');
   }
 
   void updateScheduleItem(ScheduleItem item) {
@@ -845,7 +871,7 @@ class AppController extends Notifier<AppState> {
 
   void addLecture(LectureVideo video) {
     _commit(_copy(lectureVideos: [...state.lectureVideos, video]));
-    notify('محاضرة فيديو جديدة', video.title, AppNotificationType.academic, targetRole: AppRole.student);
+    notify('محاضرة فيديو جديدة', video.title, AppNotificationType.academic, targetRole: AppRole.student, route: '/lectures');
   }
 
   void deleteLecture(String id) {
@@ -941,9 +967,9 @@ class AppController extends Notifier<AppState> {
 
   void addProjectGroup(ProjectGroup group) {
     _commit(_copy(projectGroups: [...state.projectGroups, group]));
-    notify('مجموعة مشروع جديدة', 'تم إنشاء مجموعة: ${group.name}', AppNotificationType.academic, targetUserId: group.doctorId);
+    notify('مجموعة مشروع جديدة', 'تم إنشاء مجموعة: ${group.name}', AppNotificationType.academic, targetUserId: group.doctorId, route: '/groups');
     for (final id in group.memberIds) {
-      notify('انضممت لمجموعة مشروع', '${group.name} · ${group.projectTitle}', AppNotificationType.academic, targetUserId: id);
+      notify('انضممت لمجموعة مشروع', '${group.name} · ${group.projectTitle}', AppNotificationType.academic, targetUserId: id, route: '/groups');
     }
   }
 
@@ -961,7 +987,7 @@ class AppController extends Notifier<AppState> {
     final group = state.projectGroups.where((g) => g.id == milestone.groupId).cast<ProjectGroup?>().firstOrNull;
     if (group != null) {
       for (final id in group.memberIds) {
-        notify('مرحلة جديدة في مشروعك', '${group.name} · ${milestone.title}', AppNotificationType.academic, targetUserId: id);
+        notify('مرحلة جديدة في مشروعك', '${group.name} · ${milestone.title}', AppNotificationType.academic, targetUserId: id, route: '/groups');
       }
     }
   }
@@ -969,7 +995,7 @@ class AppController extends Notifier<AppState> {
   void updateMilestone(ProjectMilestone milestone, {String? message, String? targetUserId}) {
     _commit(_copy(milestones: state.milestones.map((m) => m.id == milestone.id ? milestone : m).toList()));
     if (message != null && targetUserId != null) {
-      notify('تحديث في مشروعك', message, AppNotificationType.academic, targetUserId: targetUserId);
+      notify('تحديث في مشروعك', message, AppNotificationType.academic, targetUserId: targetUserId, route: '/groups');
     }
   }
 
@@ -980,7 +1006,7 @@ class AppController extends Notifier<AppState> {
 
   void addQuizResult(QuizResult result) {
     _commit(_copy(quizResults: [...state.quizResults, result]));
-    notify('نتيجة كويز جديدة', '${result.title} · ${result.percent.toStringAsFixed(0)}%', AppNotificationType.academic, targetUserId: result.studentId);
+    notify('نتيجة كويز جديدة', '${result.title} · ${result.percent.toStringAsFixed(0)}%', AppNotificationType.academic, targetUserId: result.studentId, route: '/grades');
   }
 
   void updateQuizResult(QuizResult result) =>

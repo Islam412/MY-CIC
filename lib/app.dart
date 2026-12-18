@@ -6,14 +6,39 @@ import '../core/animations.dart';
 import '../core/appearance_controller.dart';
 import '../core/config.dart';
 import '../core/locale_controller.dart';
+import '../core/system_tables.dart';
 import '../core/theme.dart';
 import '../routing/router.dart';
+import '../services/notification_service.dart';
+import '../state/app_controller.dart';
 
-class CanadianInstituteApp extends ConsumerWidget {
+class CanadianInstituteApp extends ConsumerStatefulWidget {
   const CanadianInstituteApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CanadianInstituteApp> createState() => _CanadianInstituteAppState();
+}
+
+class _CanadianInstituteAppState extends ConsumerState<CanadianInstituteApp> {
+  @override
+  void initState() {
+    super.initState();
+    NotificationService.instance.attachRouteHandler(_openNotificationRoute);
+  }
+
+  void _openNotificationRoute(String route) {
+    if (!mounted || route.trim().isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final user = ref.read(appProvider).currentUser;
+      if (user == null) return;
+      final target = Tables.canOpen(user, route) ? route : '/notifications';
+      ref.read(routerProvider).go(target);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
     final locale = ref.watch(localeProvider);
     final isArabic = locale.languageCode == 'ar';

@@ -5,7 +5,17 @@ import '../services/local_store.dart';
 
 String _preset(String provider, String field) => AppConfig.aiProviders[provider]?[field] ?? '';
 
-final aiProviderProvider = StateProvider<String>((ref) => LocalStore.read('ai.provider') ?? AppConfig.defaultAiProvider);
+final aiProviderProvider = StateProvider<String>((ref) {
+  final stored = LocalStore.read('ai.provider');
+  if (stored == null || !AppConfig.aiProviders.containsKey(stored)) return AppConfig.defaultAiProvider;
+  // Never leave an existing device stuck on a keyed provider with no key:
+  // automatically use the keyless free provider so Ki can answer instantly.
+  if (stored != 'free' && stored != 'local') {
+    final key = (LocalStore.read('ai.key') ?? LocalStore.read('ai.gemini_key') ?? '').trim();
+    if (key.isEmpty) return AppConfig.defaultAiProvider;
+  }
+  return stored;
+});
 final aiKeyProvider = StateProvider<String>((ref) => LocalStore.read('ai.key') ?? LocalStore.read('ai.gemini_key') ?? '');
 final aiBaseUrlProvider = StateProvider<String>((ref) {
   final provider = ref.read(aiProviderProvider);

@@ -10,12 +10,12 @@
 
 <br/><br/>
 
-![Version](https://img.shields.io/badge/version-1.7.0%2B11-1D5FA8?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.8.0%2B12-1D5FA8?style=flat-square)
 ![Flutter](https://img.shields.io/badge/Flutter-3.50.3-02569B?style=flat-square&logo=flutter)
 ![Dart](https://img.shields.io/badge/Dart-%5E3.13.1-0175C2?style=flat-square&logo=dart)
 ![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20iOS%20%7C%20Linux%20%7C%20Windows%20%7C%20macOS-0E9F9F?style=flat-square)
 ![Languages](https://img.shields.io/badge/languages-English%20%2F%20Arabic-D41C24?style=flat-square)
-![Tests](https://img.shields.io/badge/tests-57%20passing-17946A?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-61%20passing-17946A?style=flat-square)
 ![License](https://img.shields.io/badge/license-Internal%20project-68788F?style=flat-square)
 
 </div>
@@ -31,6 +31,7 @@
 - [Permissions and System Tables](#permissions-and-system-tables)
 - [Key Features](#key-features)
   - [Ki AI Assistant](#ki-ai-assistant)
+  - [Complete Notification System](#complete-notification-system)
   - [Bilingual Arabic / English Experience](#bilingual-arabic--english-experience)
   - [Appearance and UI Customization](#appearance-and-ui-customization)
   - [Academic Management](#academic-management)
@@ -73,10 +74,10 @@ The app is designed around five core ideas:
 - **Full visual personalization** with light/dark mode, six backgrounds, six accent colors, adjustable font size and responsive layouts from 320×640 phones to 1440×900 desktops.
 - **A local-first data model** stored on the device through `SharedPreferences` and file storage, with JSON backup/restore through the database screen.
 
-**Current version:** `1.7.0+11`  
+**Current version:** `1.8.0+12`  
 **Android package:** `com.canadianinstitute.canadian_institute_app`  
 **iOS bundle:** `com.canadianinstitute.canadian_institute_app`  
-**Status:** Ready for distribution — Android APK, Linux release bundle, and iOS source archive are included in `releases/`.
+**Status:** Ready for distribution — Android APK, Linux release bundle, and iOS source archive are included in `releases/`. Version `1.8.0+12` fixes mobile People layout, adds a complete notification center + system notifications, stabilizes routing/navigation during chat/downloads, and makes the free AI assistant reliably answer with verified free models.
 
 ---
 
@@ -185,8 +186,9 @@ Dashboard, notifications, Ki AI assistant, weekly schedule, grades, materials, e
 
 ### Ki AI Assistant
 
-- **Works out of the box with a free keyless AI provider** (`free`): tries multiple free OpenAI-compatible endpoints in order (`AppConfig.freeAiEndpoints`) and falls back automatically to a local reply with a clear notice when offline or rate-limited.
+- **Works out of the box with a free keyless AI provider** (`free`): includes verified free OpenAI-compatible endpoints (Wikimedia Qwen, Free AI, FLM, Pollinations) with a preferred **Free model** selector. The preferred endpoint is tried first, then the remaining endpoints race in parallel so the fastest healthy model answers. Local replies are used only if every provider fails.
 - **Provider options:** `free` (default), `local`, `Google Gemini`, `Groq`, `OpenRouter`, `Hugging Face`, and `custom` (any OpenAI-compatible API).
+- **Automatic recovery:** existing devices saved on a keyed provider without an API key automatically fall back to the keyless free provider so the assistant can answer immediately.
 - **Test connection** button in the assistant settings sheet verifies a provider and shows a clear success/error message before saving.
 - **Dynamic settings form:** key, base URL and model fields are shown only for providers that need them; the free and local modes work with zero configuration.
 - **Structured replies:** `AiReply` carries `text`, `mode`, `provider`, `error` and `fallback`.
@@ -194,6 +196,16 @@ Dashboard, notifications, Ki AI assistant, weekly schedule, grades, materials, e
 - **Voice:** text-to-speech replies, auto-speak control, speech rate, voice preview, notification and meeting ringtones.
 - **Personas:** configurable assistant personas (`Ki`, `Doctor Assistant`, `Study Buddy`, `Career Coach`, `Strict Reviewer`).
 - **Privacy:** API keys are stored only on the device and are sent only to the selected provider. No keys are hardcoded in the repository.
+
+### Complete Notification System
+
+- **In-app notification center** (`/notifications`) with seeded notifications per role, unread badges in the app bar, per-role/per-user targeting, category filters (academic, finance, support, system, users) and an unread-only filter.
+- **Per-user read receipts:** role-wide notifications are marked read independently by each account (`readBy`), so one student reading an announcement does not clear it for others.
+- **Actions:** mark one as read, mark all as read, swipe to delete a single notification, clear only the current account's notifications, and a **Send test notification** button to verify delivery.
+- **Deep links:** every notification stores a `route` (for example `/exams`, `/payments`, `/tickets`, `/submissions`, `/materials`, `/meetings`, `/schedule`, `/lectures`, `/groups`, `/people`, `/grades`, `/news`, `/ai`); tapping marks it read and opens the relevant page when the user has access.
+- **System notifications (Android / iOS / macOS / Linux):** `NotificationService` initializes local notifications, requests permission, uses high-priority channels with the chosen ringtone, supports grouped per-type channels, handles notification taps (including cold-start launch payloads) and cancels notifications when disabled.
+- **Notification settings:** a **System notifications** switch in the Appearance page persists under `notifications.enabled`; event notifications are generated automatically for exams, submissions, grades, materials, payments, news, tickets, users, meetings, schedules, lectures, projects, group updates and quizzes.
+- **Router stability:** a dedicated auth refresh notifier keeps the `GoRouter` instance stable while app state changes, so sending messages, receiving notifications or downloading materials never restarts or reloads the current page.
 
 ### Bilingual Arabic / English Experience
 
@@ -433,9 +445,9 @@ Outputs:
 
 ```text
 build/app/outputs/flutter-apk/app-release.apk
-build/app/outputs/flutter-apk/app-release-v1.7.0+11.apk
+build/app/outputs/flutter-apk/app-release-v1.8.0+12.apk
 releases/android/MyCIC-release.apk
-releases/android/MyCIC-release-v1.7.0+11.apk
+releases/android/MyCIC-release-v1.8.0+12.apk
 ```
 
 **Release signing:**
@@ -457,14 +469,14 @@ keyPassword=your-key-password
 The iOS project, updated CIC AppIcon set, dark LaunchScreen, assets and source are packaged in:
 
 ```text
-releases/ios/MyCIC-ios-source-v1.7.0+11.zip
+releases/ios/MyCIC-ios-source-v1.8.0+12.zip
 releases/ios/MyCIC-ios-source.zip
 ```
 
 On a Mac with Xcode:
 
 ```bash
-unzip MyCIC-ios-source-v1.7.0+11.zip -d MyCIC-ios
+unzip MyCIC-ios-source-v1.8.0+12.zip -d MyCIC-ios
 cd MyCIC-ios
 flutter pub get
 
@@ -490,7 +502,7 @@ Outputs:
 ```text
 build/linux/x64/release/bundle/canadian_institute_app
 releases/linux/MyCIC-linux-x64/
-releases/linux/MyCIC-linux-x64-v1.7.0+11.tar.gz
+releases/linux/MyCIC-linux-x64-v1.8.0+12.tar.gz
 ```
 
 ### Build Windows and macOS
@@ -507,14 +519,14 @@ releases/linux/MyCIC-linux-x64-v1.7.0+11.tar.gz
 
 ### Current Release Artifacts
 
-Everything exported for version `1.7.0+11` lives in `releases/`:
+Everything exported for version `1.8.0+12` lives in `releases/`:
 
 | Platform | File | Notes |
 |---|---|---|
-| Android | `releases/latest/MyCIC-Android-v1.7.0+11.apk` | 73 MB, debug-signed automatically, ready to install |
+| Android | `releases/latest/MyCIC-Android-v1.8.0+12.apk` | 73 MB, debug-signed automatically, ready to install |
 | Android (original path) | `releases/android/MyCIC-release.apk` | Latest APK copy tracked by the repository |
-| iOS | `releases/latest/MyCIC-iOS-source-v1.7.0+11.zip` | 2 MB source bundle with icons + LaunchScreen; build IPA on macOS |
-| Linux | `releases/latest/MyCIC-Linux-x64-v1.7.0+11.tar.gz` | 14 MB self-contained Linux bundle archive |
+| iOS | `releases/latest/MyCIC-iOS-source-v1.8.0+12.zip` | 5 MB source bundle with icons + LaunchScreen; build IPA on macOS |
+| Linux | `releases/latest/MyCIC-Linux-x64-v1.8.0+12.tar.gz` | 14 MB self-contained Linux bundle archive |
 | Docs | `releases/latest/AGENTS.md`, `CHANGELOG.md`, `README.md`, `RUN_APP.md`, `RELEASE_INFO.md` | Latest documentation snapshot |
 | Checksums | `releases/latest/SHA256SUMS.txt` | SHA-256 hashes of the three release archives |
 
@@ -576,8 +588,11 @@ flutter test
 Current results:
 
 - `flutter analyze`: **no errors or warnings** (only SDK deprecation info notices for the existing Material import style).
-- `flutter test`: **57 tests passing**, covering:
+- `flutter test`: **61 tests passing**, covering:
   - Core logic: academic numbers, schedule rules, attendance analytics, quiz analytics, grading.
+  - Notifications: JSON route/read receipts, per-user read state, role targeting, clearing only the current account's items.
+  - Router stability: GoRouter identity never changes on app-state updates and the assistant keeps its state while messages/notifications update;
+  - Responsive People page cards: mobile cards flow with full-width text and a compact action row instead of squeezing names/subtitles.
   - Security: salted password hashing, legacy migration, owner account, password change/reset.
   - Permissions: groups, direct grants, explicit denials, system table selection and route gating.
   - AI: default free provider configuration, local replies and missing-key fallback.
@@ -585,7 +600,7 @@ Current results:
   - UI: splash emblem/animation, developer page, appearance controls, permission page, account creation flow.
   - Responsive layout: 320×640, 360×800, 768×1024, 1440×900, and small screens at 115% font scale for every page and role shell.
 - Release builds verified:
-  - Android APK `76.3 MB` built successfully.
+  - Android APK built successfully for `1.8.0+12`.
   - Linux release bundle built successfully.
   - iOS source archive prepared and verified for Xcode.
 

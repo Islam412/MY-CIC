@@ -100,63 +100,146 @@ class _PeoplePageState extends ConsumerState<PeoplePage> {
             child: Column(
               children: users.map((u) {
                 final color = AppColors.roleColor(u.role);
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    leading: CircleAvatar(backgroundColor: color.withValues(alpha: 0.13), child: AppText(u.initials, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12))),
-                    title: AppText(userName(u), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
-                    subtitle: AppText('${u.email} · ${u.branch.label} · ${u.academicNumber ?? u.jobTitle ?? u.role.label}'),
-                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                      IconButton(
-                        tooltip: tx('نسخ الحساب الجامعي'),
-                        onPressed: () async {
-                          await Clipboard.setData(ClipboardData(text: u.email));
-                          if (context.mounted) showMessage(context, 'تم نسخ الحساب الجامعي');
-                        },
-                        icon: const Icon(Icons.alternate_email, size: 18, color: AppColors.muted),
+                final detail = (u.academicNumber ?? u.jobTitle ?? '').trim();
+                final avatar = CircleAvatar(
+                  radius: 22,
+                  backgroundColor: color.withValues(alpha: 0.13),
+                  child: AppText(u.initials, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 13)),
+                );
+                final info = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      Expanded(
+                        child: AppText(
+                          userName(u),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                        ),
                       ),
-                      IconButton(
-                        tooltip: tx('نسخ الرقم الأكاديمي'),
-                        onPressed: u.academicNumber == null
-                            ? null
-                            : () async {
-                                await Clipboard.setData(ClipboardData(text: u.academicNumber!));
-                                if (context.mounted) showMessage(context, 'تم نسخ الرقم الأكاديمي');
-                              },
-                        icon: const Icon(Icons.copy_outlined, size: 18, color: AppColors.muted),
-                      ),
+                      const SizedBox(width: 6),
                       StatusChip(u.active ? 'نشط' : 'موقوف', u.active ? AppColors.success : AppColors.danger),
-                      if (canChangeRole)
-                        PopupMenuButton<AppRole>(
-                          tooltip: tx('تحديد نوع الحساب'),
-                          icon: const Icon(Icons.manage_accounts_outlined, size: 18),
-                          onSelected: (role) {
-                            ref.read(appProvider.notifier).updateUser(u.copyWith(role: role));
-                            showMessage(context, 'تم تحديد الحساب كـ ${role.label}');
-                            setState(() {});
-                          },
-                          itemBuilder: (context) => AppRole.values
-                              .map((r) => PopupMenuItem(value: r, child: AppText(r.label)))
-                              .toList(),
-                        ),
-                      if (canManage)
-                        PopupMenuButton<String>(
-                          onSelected: (v) {
-                            if (v == 'toggle') {
-                              ref.read(appProvider.notifier).updateUser(u.copyWith(active: !u.active));
-                              showMessage(context, u.active ? 'تم إيقاف الحساب' : 'تم تفعيل الحساب');
-                              setState(() {});
-                            } else if (v == 'permissions') {
-                              context.go('/permissions');
-                            }
-                          },
-                          itemBuilder: (context) => [
-                            PopupMenuItem(value: 'toggle', child: AppText(u.active ? 'إيقاف الحساب' : 'تفعيل الحساب')),
-                            const PopupMenuItem(value: 'permissions', child: AppText('الصلاحيات وكلمة المرور')),
-                          ],
-                        ),
                     ]),
+                    const SizedBox(height: 3),
+                    AppText(
+                      u.email,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 5,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        StatusChip(u.role.label, color),
+                        StatusChip(u.branch.label, AppColors.teal),
+                        if (u.department.trim().isNotEmpty)
+                          AppText(u.department.trim(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.muted)),
+                        if (detail.isNotEmpty)
+                          AppText(detail, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.muted)),
+                      ],
+                    ),
+                  ],
+                );
+                final actions = Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: tx('نسخ الحساب الجامعي'),
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+                      padding: EdgeInsets.zero,
+                      onPressed: () async {
+                        await Clipboard.setData(ClipboardData(text: u.email));
+                        if (context.mounted) showMessage(context, 'تم نسخ الحساب الجامعي');
+                      },
+                      icon: const Icon(Icons.alternate_email, size: 18, color: AppColors.muted),
+                    ),
+                    IconButton(
+                      tooltip: tx('نسخ الرقم الأكاديمي'),
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+                      padding: EdgeInsets.zero,
+                      onPressed: u.academicNumber == null
+                          ? null
+                          : () async {
+                              await Clipboard.setData(ClipboardData(text: u.academicNumber!));
+                              if (context.mounted) showMessage(context, 'تم نسخ الرقم الأكاديمي');
+                            },
+                      icon: const Icon(Icons.copy_outlined, size: 18, color: AppColors.muted),
+                    ),
+                    if (canChangeRole)
+                      PopupMenuButton<AppRole>(
+                        tooltip: tx('تحديد نوع الحساب'),
+                        padding: EdgeInsets.zero,
+                        icon: const Icon(Icons.manage_accounts_outlined, size: 19),
+                        onSelected: (role) {
+                          ref.read(appProvider.notifier).updateUser(u.copyWith(role: role));
+                          showMessage(context, 'تم تحديد الحساب كـ ${role.label}');
+                          setState(() {});
+                        },
+                        itemBuilder: (context) => AppRole.values
+                            .map((r) => PopupMenuItem(value: r, child: AppText(r.label)))
+                            .toList(),
+                      ),
+                    if (canManage)
+                      PopupMenuButton<String>(
+                        tooltip: tx('المزيد'),
+                        padding: EdgeInsets.zero,
+                        icon: const Icon(Icons.more_vert_rounded, size: 19),
+                        onSelected: (v) {
+                          if (v == 'toggle') {
+                            ref.read(appProvider.notifier).updateUser(u.copyWith(active: !u.active));
+                            showMessage(context, u.active ? 'تم إيقاف الحساب' : 'تم تفعيل الحساب');
+                            setState(() {});
+                          } else if (v == 'permissions') {
+                            context.go('/permissions');
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          PopupMenuItem(value: 'toggle', child: AppText(u.active ? 'إيقاف الحساب' : 'تفعيل الحساب')),
+                          const PopupMenuItem(value: 'permissions', child: AppText('الصلاحيات وكلمة المرور')),
+                        ],
+                      ),
+                  ],
+                );
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  clipBehavior: Clip.antiAlias,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final compact = constraints.maxWidth < 520;
+                      if (compact) {
+                        return Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 12, 8, 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                avatar,
+                                const SizedBox(width: 11),
+                                Expanded(child: info),
+                              ]),
+                              const SizedBox(height: 2),
+                              Align(alignment: AlignmentDirectional.centerEnd, child: actions),
+                            ],
+                          ),
+                        );
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                        child: Row(children: [
+                          avatar,
+                          const SizedBox(width: 12),
+                          Expanded(child: info),
+                          const SizedBox(width: 6),
+                          actions,
+                        ]),
+                      );
+                    },
                   ),
                 );
               }).toList(),

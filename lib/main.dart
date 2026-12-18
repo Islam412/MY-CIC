@@ -10,6 +10,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await LocalStore.init();
   await NotificationService.instance.init();
+  if (LocalStore.read('notifications.enabled') != '0') {
+    await NotificationService.instance.requestPermission();
+  }
   await MediaStore.init();
   await MediaStore.migrateLegacy('ci_v1_users');
   await MediaStore.migrateLegacy('ci_v1_materials');

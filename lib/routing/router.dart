@@ -31,14 +31,26 @@ import '../ui/splash/splash_page.dart';
 import '../ui/home/profile_page.dart';
 import '../ui/notifications/notifications_page.dart';
 
+/// Listens only to authentication identity changes so the router is never
+/// recreated when chat messages, notifications, payments or downloads update
+/// the app state. Recreating GoRouter used to restart the navigation tree and
+/// make pages (including the assistant) look like they were reloading.
+class _AuthRefreshNotifier extends ChangeNotifier {
+  void refresh() => notifyListeners();
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
-  final user = ref.watch(appProvider).currentUser;
-  final isLoggedIn = user != null;
+  final refresh = _AuthRefreshNotifier();
+  ref.onDispose(refresh.dispose);
+  ref.listen<String?>(appProvider.select((s) => s.currentUser?.id), (_, _) => refresh.refresh());
 
   return GoRouter(
     initialLocation: '/splash',
     debugLogDiagnostics: false,
+    refreshListenable: refresh,
     redirect: (context, state) {
+      final user = ref.read(appProvider).currentUser;
+      final isLoggedIn = user != null;
       if (state.matchedLocation == '/splash') return null;
       final atLogin = state.matchedLocation == '/login';
       if (!isLoggedIn && !atLogin) return '/login';

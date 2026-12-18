@@ -463,6 +463,71 @@ class MockData {
 
   /// Reusable permission groups seeded for the administrator. Any of them can
   /// be edited, removed or assigned to users from the permissions screen.
+  static final List<AppNotification> notifications = [
+    AppNotification(
+      id: 'n_welcome',
+      title: 'مرحباً بك في My CIC',
+      body: 'المساعد الذكي كي جاهز للإجابة على أسئلتك في أي وقت.',
+      type: AppNotificationType.system,
+      createdAt: now.subtract(const Duration(minutes: 25)),
+      route: '/ai',
+    ),
+    AppNotification(
+      id: 'n_exam',
+      title: 'اختبار قريب',
+      body: 'قواعد البيانات المتقدمة · 21/12/2026 · 10:00 ص',
+      type: AppNotificationType.academic,
+      createdAt: now.subtract(const Duration(hours: 2)),
+      targetRole: AppRole.student,
+      route: '/exams',
+    ),
+    AppNotification(
+      id: 'n_payment',
+      title: 'تذكير بالدفع',
+      body: 'لديك دفعة مستحقة خلال 5 أيام · 1500 ج.م',
+      type: AppNotificationType.finance,
+      createdAt: now.subtract(const Duration(hours: 5)),
+      targetUserId: 'u_student_1',
+      route: '/payments',
+    ),
+    AppNotification(
+      id: 'n_doctor',
+      title: 'حلول تحتاج مراجعة',
+      body: 'طالبان سلّما إجابات اختبار قاعدة البيانات',
+      type: AppNotificationType.academic,
+      createdAt: now.subtract(const Duration(hours: 1)),
+      targetRole: AppRole.doctor,
+      route: '/submissions',
+    ),
+    AppNotification(
+      id: 'n_ticket',
+      title: 'تذكرة دعم جديدة',
+      body: 'طالب يواجه مشكلة في تحميل الملزمة',
+      type: AppNotificationType.ticket,
+      createdAt: now.subtract(const Duration(hours: 3)),
+      targetRole: AppRole.technical,
+      route: '/tickets',
+    ),
+    AppNotification(
+      id: 'n_admin',
+      title: 'تقرير المتابعة الأسبوعي',
+      body: 'راجع إحصائيات الحضور والتحصيل لهذا الأسبوع',
+      type: AppNotificationType.system,
+      createdAt: now.subtract(const Duration(hours: 6)),
+      targetRole: AppRole.admin,
+      route: '/progress-analytics',
+    ),
+    AppNotification(
+      id: 'n_finance',
+      title: 'فواتير متأخرة',
+      body: 'يوجد 3 طلاب لديهم فواتير متأخرة تحتاج متابعة',
+      type: AppNotificationType.finance,
+      createdAt: now.subtract(const Duration(hours: 4)),
+      targetRole: AppRole.finance,
+      route: '/payments',
+    ),
+  ];
+
   static final List<PermissionGroup> permissionGroups = [
     PermissionGroup(
       id: 'pg_academic_supervisor',

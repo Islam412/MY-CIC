@@ -472,10 +472,16 @@ class _AiAssistantPageState extends ConsumerState<AiAssistantPage> with TickerPr
     final isFree = provider == 'free';
     final isLocal = provider == 'local';
     final ready = isFree || isLocal || apiKey.isNotEmpty;
+    final freeBase = ref.watch(aiBaseUrlProvider);
+    final freeModelLabel = AppConfig.freeAiEndpoints
+            .where((endpoint) => endpoint['baseUrl'] == freeBase)
+            .map((endpoint) => endpoint['label'])
+            .firstOrNull ??
+        AppConfig.freeAiEndpoints.first['label']!;
     final statusText = isLocal
         ? tx('وضع محلي بدون إنترنت')
         : isFree
-            ? tx('ذكاء اصطناعي مجاني متصل')
+            ? '${tx('ذكاء اصطناعي مجاني متصل')} · $freeModelLabel'
             : !ready
                 ? tx('أضف مفتاح API للتفعيل')
                 : provider == 'gemini'
@@ -931,6 +937,8 @@ class _AiSettingsSheetState extends ConsumerState<_AiSettingsSheet> {
     setAiProvider(ref, _provider);
     if (!_isFree && !_isLocal) {
       setAiKey(ref, _keyController.text);
+    }
+    if (!_isLocal) {
       setAiBaseUrl(ref, _baseController.text);
       setAiModel(ref, _modelController.text);
     }
@@ -986,14 +994,40 @@ class _AiSettingsSheetState extends ConsumerState<_AiSettingsSheet> {
               },
             ),
             const SizedBox(height: 12),
-            if (_isFree)
+            if (_isFree) ...[
+              const AppText('الموديل المجاني', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              DropdownButtonFormField<String>(
+                key: ValueKey('free-model-${_baseController.text}'),
+                initialValue: AppConfig.freeAiEndpoints.any((e) => e['baseUrl'] == _baseController.text) ? _baseController.text : AppConfig.freeAiEndpoints.first['baseUrl'],
+                isExpanded: true,
+                items: [
+                  for (final endpoint in AppConfig.freeAiEndpoints)
+                    DropdownMenuItem(
+                      value: endpoint['baseUrl'],
+                      child: AppText('${endpoint['label']} · ${endpoint['model']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value == null) return;
+                  final endpoint = AppConfig.freeAiEndpoints.firstWhere((e) => e['baseUrl'] == value, orElse: () => AppConfig.freeAiEndpoints.first);
+                  setState(() {
+                    _baseController.text = endpoint['baseUrl'] ?? '';
+                    _modelController.text = endpoint['model'] ?? '';
+                    _testError = null;
+                    _testOk = null;
+                  });
+                },
+              ),
+              const SizedBox(height: 10),
               _infoBox(
                 context,
                 icon: Icons.auto_awesome_outlined,
                 color: AppColors.doctor,
                 title: 'ذكاء اصطناعي مجاني فوري (بدون مفتاح)',
-                body: 'يعمل مباشرة بدون مفتاح API، ويستخدم أكثر من خدمة مجانية بالترتيب ومع أول فشل يرجع للرد المحلي تلقائياً.',
-              )
+                body: 'يعمل مباشرة بدون مفتاح API: يجرّب الموديل المختار أولاً ثم يوزّع الطلب على بقية المزودات المجانية بالتوازي، ولا يرجع للرد المحلي إلا عند فشل الجميع.',
+              ),
+            ]
             else if (_isLocal)
               _infoBox(
                 context,

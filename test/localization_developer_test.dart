@@ -126,7 +126,7 @@ void main() {
     expect(container.read(darkModeProvider), isFalse);
     expect(container.read(localeProvider).languageCode, 'ar');
 
-    await tester.tap(find.byType(SwitchListTile));
+    await tester.tap(find.byKey(const Key('dark-mode-switch')));
     await tester.pumpAndSettle();
     expect(container.read(darkModeProvider), isTrue);
 

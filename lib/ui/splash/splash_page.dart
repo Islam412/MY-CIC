@@ -48,6 +48,10 @@ class _SplashPageState extends ConsumerState<SplashPage> with TickerProviderStat
     super.initState();
     _navigateTimer = Timer(SplashPage.displayDuration, () {
       if (!mounted) return;
+      // A notification tap may already have navigated away from the splash.
+      try {
+        if (GoRouterState.of(context).matchedLocation != '/splash') return;
+      } catch (_) {}
       final loggedIn = ref.read(appProvider).currentUser != null;
       context.go(loggedIn ? '/dashboard' : '/login');
     });

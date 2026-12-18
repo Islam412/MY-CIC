@@ -14,15 +14,15 @@
 
 - تطبيق Flutter لـ **Canadian Institute Egypt (My CIC)** — منصة موحدة للطلاب والدكاترة والإدارة والمالية والدعم التقني، بهوية CIC (ورقة القيقب الحمراء + CIC) وأيقونة مخصصة وشاشة بداية متحركة.
 - **Local-first**: البيانات محلية على الجهاز (`SharedPreferences` بمفاتيح `ci_v1_*` و`ci_*` و`appearance.*` و`ai.*`) والصور/المرفقات ملفات عبر `MediaStore` وليس base64 داخل التخزين.
-- **الإصدار الحالي:** `1.7.0+11` (تحقق من `pubspec.yaml` و`lib/core/config.dart` لأن الرقم يتغير).
+- **الإصدار الحالي:** `1.8.0+12` (تحقق من `pubspec.yaml` و`lib/core/config.dart` لأن الرقم يتغير).
 - **الأدوار:** `student` (طالب)، `doctor` (دكتور)، `admin` (إدارة)، `finance` (مالي)، `technical` (تقني).
 - **الحسابات التجريبية:** كل الأدوار بكلمة المرور `123456` (تُهاجَر تلقائيًا إلى تخزين مُملَّح SHA-256 عبر `lib/services/auth_service.dart`؛ لا تُخزَّن كلمات المرور نصًا صريحًا).
 - **حساب المالك:** `owner@ci.edu.eg` / `CIC-Admin@2026` (`AppRole.admin`، id `u_admin_owner`، الرقم الأكاديمي `CI-EMP-007`)، ويتأكد `AppController.build` من إضافته للبيانات القديمة.
 
-## 3) المزايا الحالية المكتملة (حتى `1.7.0+11`)
+## 3) المزايا الحالية المكتملة (حتى `1.8.0+12`)
 
 ### الذكاء الاصطناعي «كي» (`lib/services/ai_service.dart` و`lib/core/ai_settings.dart` و`lib/core/config.dart`)
-- المزود الافتراضي `free` = **ذكاء اصطناعي مجاني فوري بدون مفتاح** (`AppConfig.defaultAiProvider = 'free'`)؛ يجرّب `AppConfig.freeAiEndpoints` بالترتيب (Wikimedia Qwen ثم FLM ثم Free AI) ومع أول فشل يرجع للرد المحلي تلقائيًا مع إشعار واضح.
+- المزود الافتراضي `free` = **ذكاء اصطناعي مجاني فوري بدون مفتاح** (`AppConfig.defaultAiProvider = 'free'`)؛ قائمة `AppConfig.freeAiEndpoints` تشمل Wikimedia Qwen وFree AI (apiaifree) وFLM وPollinations (بدون مفتاح) مع اختيار «الموديل المجاني» في إعدادات كي. يجرّب الموديل المختار أولاً ثم يوزّع الطلب على بقية المزودات المجانية بالتوازي (`_askFree` + `Completer`)؛ لا يرجع للرد المحلي إلا عند فشل الجميع. وإعداد `aiProviderProvider` يعيد الأجهزة القديمة المحفوظة على مزود بمفتاح فارغ تلقائيًا إلى `free`.
 - مزود `local` للوضع المحلي بدون إنترنت، ومزودات اختيارية بمفتاح API: `gemini` / `groq` / `openrouter` / `huggingface` / `custom` (أي API متوافق OpenAI). لا مفاتيح مكتوبة في الكود.
 - `AiService.ask` بدون تمرير `provider` يبقى `local` (لتوافق الاختبارات)؛ الواجهة تمرر `provider: ref.read(aiProviderProvider)`.
 - `AiReply` يحمل `text` و`mode` و`provider` و`error` و`fallback`.
@@ -50,6 +50,17 @@
 - `lib/ui/settings/appearance_page.dart`: معاينة حية، قسم اللغة (عربي/إنجليزي)، اختيار الخلفية واللون، مفتاح الوضع الداكن، شريط حجم الخط، أصوات الإشعارات والميتنجات، واختصار لصفحة المطور.
 - `lib/core/theme.dart` + `lib/ui/common/widgets.dart`: ثيم موحد متجاوب (AppBar/Cards/Inputs/Buttons/Chips/Snackbars/Dialogs) بألوان متكيفة مع الوضع الداكن، وحركات انتقالية خفيفة.
 - تخطيط متجاوب في `lib/ui/common/shell.dart`: شريط سفلي + «المزيد» للشاشات الصغيرة، وقائمة جانبية (NavigationRail) للشاشات ≥900px، وصفحة `AppearancePage` وشاشة المطور متجاوبتان لكل المقاسات حتى 320×640 ومع خط 115%.
+- **صفحة الأشخاص (`lib/ui/features/admin_pages.dart`):** بطاقات مستخدمين جديدة متجاوبة؛ على الشاشات الضيقة (<520px) تظهر بيانات المستخدم بعرض كامل (اسم/بريد/شارات الدور والفرع والقسم والرقم الأكاديمي) وأزرار الإجراءات في صف أسفل بدل انضغاط النص عموديًا، مع الحفاظ على نسخ البريد/الرقم الأكاديمي وقائمة الدور والإيقاف/الصلاحيات.
+
+### نظام الإشعارات الكامل واستقرار التنقل (جديد في `1.8.0+12`)
+- **النماذج:** `AppNotification` في `lib/data/models.dart` يحتوي `route` و`readBy: List<String>` مع `isReadBy(userId)` و`markRead`، ودعم JSON كامل. قراءة إشعار موجّه لدور تكون مستقلة لكل مستخدم.
+- **التحكم (`lib/state/app_controller.dart`):** `notify(title, body, type, {targetUserId, targetRole, route})` ينشئ الإشعار ويحفظه في `ci_v1_notifications` ثم يطلب إشعار النظام إذا كان `notifications.enabled != '0'`؛ `notificationsFor(user)` مرتّبة بالأحدث؛ `unreadCount`; `markNotificationRead(id, {userId})`; `markAllNotificationsRead({userId})`; `deleteNotification(id)`; `clearNotifications({user})` تحذف إشعارات الحساب الحالي فقط.
+- **بيانات أولية:** `MockData.notifications` تحتوي 7 إشعارات نموذجية موزّعة على الأدوار مع مسارات فتح، و`_readList('notifications', ...)` بدون `seedEmpty` حتى لا تعود الإشعارات بعد مسحها.
+- **الربط بالأحداث:** كل `notify(...)` في المتحكم يمرر مسارًا مناسبًا (`/exams`, `/submissions`, `/materials`, `/grades`, `/payments`, `/news`, `/tickets`, `/people`, `/meetings`, `/schedule`, `/lectures`, `/groups`, `/ai`, `/notifications`...) لفتح الصفحة عند النقر.
+- **`lib/services/notification_service.dart`:** تهيئة `flutter_local_notifications` (Android/iOS/macOS/Linux)، طلب الصلاحية، قنوات Android لكل نوع/نغمة (`cic_<type>_<sound>`) بأهمية قصوى وصوت `tone_*`، إشعارات BigText، دعم badge على iOS، `getNotificationAppLaunchDetails` للفتح من إشعار عند الإقلاع، `cancelAll`، و`attachRouteHandler(route)` لربط النقر بـ `GoRouter`. `CanadianInstituteApp` (أصبح `ConsumerStatefulWidget`) يفتح المسار بعد فحص `Tables.canOpen` وإلا `/notifications`.
+- **صفحة الإشعارات (`lib/ui/notifications/notifications_page.dart`):** فلاتر «الكل/غير المقروءة/التصنيفات»، عدّاد غير المقروء، زر إشعار تجريبي، «تعليم الكل كمقروء»، مسح إشعارات الحساب فقط، سحب `Dismissible` للحذف، تعليم إشعار واحد كمقروء، تمييز غير المقروء بجانب ملوّن ونقطة، وعرض الوقت، والنقر يعلّم كمقروء ويفتح `route` أو يعرض التفاصيل.
+- **إعدادات الإشعارات:** `lib/core/notification_settings.dart` (`systemNotificationsProvider` + `setSystemNotifications`) مع مفتاح **إشعارات النظام** في صفحة المظهر (`appearance_page.dart`، مفتاح اختبار `system-notifications-switch`) وحفظ `notifications.enabled`؛ إيقافه يلغي إشعارات النظام الحالية، وتشغيله يطلب الصلاحية.
+- **استقرار الراوتر (إصلاح إعادة التحميل/الفتح من جديد):** `routerProvider` في `lib/routing/router.dart` لم يعد `ref.watch(appProvider)` كاملًا؛ يستخدم `_AuthRefreshNotifier` و`refreshListenable` مع `ref.listen(appProvider.select((s) => s.currentUser?.id))`، والـ redirect يقرأ الحالة بـ `ref.read`. إرسال رسالة للمساعد أو تحديث/تنزيل/إشعار لا يعيد إنشاء `GoRouter` ولا يفتح الصفحة من جديد؛ `SplashPage` يتأكد أن المسار ما زال `/splash` قبل الانتقال بعد المؤقت. اختبارات `test/notifications_router_test.dart` تتحقق من ثبات نسخة الراوتر واستمرار حالة `AiAssistantPage`.
 
 ### صفحة المطور (جديد في `1.6.0+10`)
 - `lib/ui/settings/developer_page.dart` مع المسار `/developer` (يُفتح من الملف الشخصي، المظهر، القائمة الجانبية، وقائمة «المزيد»/البرغر).
@@ -84,7 +95,7 @@
 - **لا مفاتيح أو أسرار في الكود**: `geminiApiKey` وFirebase keys تبقى فارغة، ومفاتيح API تُدخل من التطبيق وتُخزَّن محليًا فقط. لا تطبع أي مفتاح أو توكن ولا ترفعه إلى git، ولا تُضِف أسرارًا في `android/key.properties` (الملف مستثنى أصلًا من Git).
 - **البيانات المحلية**: حافظ على مفاتيح `ci_v1_*` و`ci_*` و`appearance.*` و`ai.*` وعلى النسخ الاحتياطي/الاستعادة في `lib/ui/settings/database_page.dart`، ولا تفقد بيانات المستخدم عند التعديل.
 - **التعريب الكامل**: أي نص واجهة جديد يجب أن يكون له ترجمة إنجليزية في `translations.dart` وأن يُلفّ بـ `AppText`/`tx`؛ شغّل `flutter test test/localization_pages_test.dart`.
-- **الجودة**: `flutter analyze` بدون أخطاء أو تحذيرات، و`flutter test` ينجح بالكامل (حاليًا **57 اختبارًا** في `test/widget_test.dart` و`test/system_tables_test.dart` و`test/owner_account_test.dart` و`test/responsive_layout_test.dart` و`test/localization_developer_test.dart` و`test/localization_pages_test.dart` و`test/splash_test.dart`). أي تعديل منطقي أو واجهة يضيف/يحدّث اختبارًا مناسبًا.
+- **الجودة**: `flutter analyze` بدون أخطاء أو تحذيرات، و`flutter test` ينجح بالكامل (حاليًا **61 اختبارًا** في `test/widget_test.dart` و`test/system_tables_test.dart` و`test/owner_account_test.dart` و`test/responsive_layout_test.dart` و`test/localization_developer_test.dart` و`test/localization_pages_test.dart` و`test/splash_test.dart` و`test/notifications_router_test.dart`). أي تعديل منطقي أو واجهة يضيف/يحدّث اختبارًا مناسبًا.
 - **التوثيق**: حدّث `CHANGELOG.md` و`README.md` وهذا الملف عند إضافة ميزة أو تغيير سلوك أو رفع الإصدار.
 
 ## 5) بنية المشروع
@@ -113,7 +124,7 @@ lib/
     └── splash/                 splash_page
 test/                           widget_test, system_tables_test, owner_account_test,
                                 responsive_layout_test, localization_developer_test,
-                                localization_pages_test, splash_test
+                                localization_pages_test, splash_test, notifications_router_test
 assets/                         fonts (Amiri/Almarai)، sounds (tone_*.wav)، images/ (islam_hamdy.jpg، cic_icon.png، cic_emblem.png، cic_logo_wide.png)
 docs/images/                    صور المعاينة + app_icon.png + logo_wide.png
 docs/branding/                  مصادر SVG للشعار والأيقونة
@@ -141,10 +152,10 @@ flutter test
 - **ملاحظة البيئة (Flatpak):** إذا كان OpenCode يعمل داخل Flatpak sandbox بينما أدوات البناء على المضيف، شغّل أوامر Flutter/Android عبر:
   `flatpak-spawn --host bash -lc 'cd ".../canadian_institute_app" && export JAVA_HOME=/home/islam/.local/share/jdks/jdk-17.0.21.1+2 && export PATH="$JAVA_HOME/bin:/home/islam/development/flutter/bin:$PATH" && flutter build apk --release'`
   (أو مسار JDK 17 المتاح على الجهاز). لا تنسَ إيقاف أي نسخة قديمة تعمل قبل إعادة البناء/التشغيل.
-- **المخرجات الحالية في `releases/` (الإصدار `1.7.0+11`):**
-  - `releases/android/MyCIC-release.apk` و`releases/android/MyCIC-release-v1.7.0+11.apk` (حوالي 76.3MB، موقّع debug تلقائيًا)
-  - `releases/linux/MyCIC-linux-x64/` و`releases/linux/MyCIC-linux-x64-v1.7.0+11.tar.gz`
-  - `releases/ios/MyCIC-ios-source-v1.7.0+11.zip` و`releases/ios/MyCIC-ios-source.zip` (مصدر iOS كامل مع الأيقونات وLaunchScreen؛ بناء IPA النهائي يحتاج macOS + Xcode)
+- **المخرجات الحالية في `releases/` (الإصدار `1.8.0+12`):**
+  - `releases/android/MyCIC-release.apk` و`releases/android/MyCIC-release-v1.8.0+12.apk` (موقّع debug تلقائيًا)
+  - `releases/linux/MyCIC-linux-x64/` و`releases/linux/MyCIC-linux-x64-v1.8.0+12.tar.gz`
+  - `releases/ios/MyCIC-ios-source-v1.8.0+12.zip` و`releases/ios/MyCIC-ios-source.zip` (مصدر iOS كامل مع الأيقونات وLaunchScreen؛ بناء IPA النهائي يحتاج macOS + Xcode)
 - **بناء iOS على macOS:** فُكّ حزمة المصدر ثم `flutter pub get` و`flutter build ios --release --no-codesign`، ثم افتح `ios/Runner.xcworkspace` واضبط Team/Bundle ID وأنشئ Archive/IPA.
 
 ## 7) حسابات تجريبية وبيانات حساسة
