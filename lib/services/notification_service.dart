@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import '../core/locale_controller.dart';
 import '../data/models.dart';
 
 /// Local-first notification delivery: system notifications on Android, iOS,
@@ -166,6 +167,22 @@ class NotificationService {
         payload: route ?? '',
       );
     } catch (_) {}
+  }
+
+  /// Plays the selected tone through a real local notification so the user
+  /// can preview every notification/meeting sound before choosing it.
+  Future<void> previewSound(String sound, {bool meeting = false}) async {
+    await requestPermission();
+    final arabic = appLocale.value.languageCode == 'ar';
+    await show(
+      title: arabic ? 'تجربة النغمة' : 'Tone preview',
+      body: meeting
+          ? (arabic ? 'نغمة مكالمات الميتنج المختارة' : 'Selected meeting call tone')
+          : (arabic ? 'نغمة الإشعارات المختارة' : 'Selected notification tone'),
+      sound: sound,
+      meeting: meeting,
+      type: AppNotificationType.system,
+    );
   }
 
   Future<void> cancelAll() async {

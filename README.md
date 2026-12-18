@@ -10,12 +10,12 @@
 
 <br/><br/>
 
-![Version](https://img.shields.io/badge/version-1.8.0%2B12-1D5FA8?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.9.0%2B14-1D5FA8?style=flat-square)
 ![Flutter](https://img.shields.io/badge/Flutter-3.50.3-02569B?style=flat-square&logo=flutter)
 ![Dart](https://img.shields.io/badge/Dart-%5E3.13.1-0175C2?style=flat-square&logo=dart)
 ![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20iOS%20%7C%20Linux%20%7C%20Windows%20%7C%20macOS-0E9F9F?style=flat-square)
 ![Languages](https://img.shields.io/badge/languages-English%20%2F%20Arabic-D41C24?style=flat-square)
-![Tests](https://img.shields.io/badge/tests-61%20passing-17946A?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-63%20passing-17946A?style=flat-square)
 ![License](https://img.shields.io/badge/license-Internal%20project-68788F?style=flat-square)
 
 </div>
@@ -74,10 +74,10 @@ The app is designed around five core ideas:
 - **Full visual personalization** with light/dark mode, six backgrounds, six accent colors, adjustable font size and responsive layouts from 320×640 phones to 1440×900 desktops.
 - **A local-first data model** stored on the device through `SharedPreferences` and file storage, with JSON backup/restore through the database screen.
 
-**Current version:** `1.8.0+12`  
+**Current version:** `1.9.0+14`  
 **Android package:** `com.canadianinstitute.canadian_institute_app`  
 **iOS bundle:** `com.canadianinstitute.canadian_institute_app`  
-**Status:** Ready for distribution — Android APK, Linux release bundle, and iOS source archive are included in `releases/`. Version `1.8.0+12` fixes mobile People layout, adds a complete notification center + system notifications, stabilizes routing/navigation during chat/downloads, and makes the free AI assistant reliably answer with verified free models.
+**Status:** Ready for distribution — Android APK, Linux release bundle, and iOS source archive are included in `releases/`. Version `1.9.0+14` fixes mobile People layout, adds a complete notification center + system notifications, stabilizes routing/navigation during chat/downloads, makes the free AI assistant reliably answer with verified free models, and adds 7 previewable notification/meeting tones plus expanded appearance customization (custom color picker, font family, card shape).
 
 ---
 
@@ -203,7 +203,7 @@ Dashboard, notifications, Ki AI assistant, weekly schedule, grades, materials, e
 - **Per-user read receipts:** role-wide notifications are marked read independently by each account (`readBy`), so one student reading an announcement does not clear it for others.
 - **Actions:** mark one as read, mark all as read, swipe to delete a single notification, clear only the current account's notifications, and a **Send test notification** button to verify delivery.
 - **Deep links:** every notification stores a `route` (for example `/exams`, `/payments`, `/tickets`, `/submissions`, `/materials`, `/meetings`, `/schedule`, `/lectures`, `/groups`, `/people`, `/grades`, `/news`, `/ai`); tapping marks it read and opens the relevant page when the user has access.
-- **System notifications (Android / iOS / macOS / Linux):** `NotificationService` initializes local notifications, requests permission, uses high-priority channels with the chosen ringtone, supports grouped per-type channels, handles notification taps (including cold-start launch payloads) and cancels notifications when disabled.
+- **System notifications (Android / iOS / macOS / Linux):** `NotificationService` initializes local notifications, requests permission, uses high-priority channels with the chosen ringtone (7 available tones, separate for notifications and meetings), supports grouped per-type channels, handles notification taps (including cold-start launch payloads) and cancels notifications when disabled.
 - **Notification settings:** a **System notifications** switch in the Appearance page persists under `notifications.enabled`; event notifications are generated automatically for exams, submissions, grades, materials, payments, news, tickets, users, meetings, schedules, lectures, projects, group updates and quizzes.
 - **Router stability:** a dedicated auth refresh notifier keeps the `GoRouter` instance stable while app state changes, so sending messages, receiving notifications or downloading materials never restarts or reloads the current page.
 
@@ -221,10 +221,12 @@ Dashboard, notifications, Ki AI assistant, weekly schedule, grades, materials, e
 
 - **Light and dark mode** (`darkModeProvider`) independent from the background selection.
 - **Six backgrounds:** Aurora, Light, Ocean, Sunset, Navy, Dark.
-- **Six accent colors:** blue, teal, purple, green, orange, gold.
-- **Font size scaling:** 90% to 125%.
-- **Ringtones:** separate notification and meeting call tones.
-- All preferences are stored under `appearance.*` and can be reset from the appearance page.
+- **Twelve accent color presets** (blue, teal, purple, green, orange, gold, rose, sky, indigo, emerald, crimson, slate) plus a **custom HSV color picker** (hue, saturation, brightness, live hex preview) for any brand color.
+- **Font family:** choose between **Amiri** (classic Arabic serif, default) and **Almarai** (modern sans), with live sample text; applies to the whole app theme.
+- **Card shape:** Rounded, Balanced, or Sharp corner radius presets that update cards, input fields, dialogs, popups and buttons.
+- **Font size scaling:** 90% to 125%, persisted locally.
+- **Seven notification and meeting tones** (`tone_chime`, `tone_soft`, `tone_bright`, `tone_pulse`, `tone_alert`, `tone_calm`, `tone_bell`) with tap-to-preview through a real system notification and separate choices for notifications and meeting calls.
+- All preferences are stored under `appearance.*` and `sound.*` and can be reset from the appearance page.
 - **Responsive shell:** bottom navigation bar with a “More” sheet on phones, a compact pop-up menu, and a scrollable `NavigationRail` on screens ≥ 900 px.
 - Pages are audited at `320×640`, `360×800`, `768×1024`, and `1440×900`, including 115% font scaling.
 
@@ -445,9 +447,9 @@ Outputs:
 
 ```text
 build/app/outputs/flutter-apk/app-release.apk
-build/app/outputs/flutter-apk/app-release-v1.8.0+12.apk
+build/app/outputs/flutter-apk/app-release-v1.9.0+14.apk
 releases/android/MyCIC-release.apk
-releases/android/MyCIC-release-v1.8.0+12.apk
+releases/android/MyCIC-release-v1.9.0+14.apk
 ```
 
 **Release signing:**
@@ -469,14 +471,14 @@ keyPassword=your-key-password
 The iOS project, updated CIC AppIcon set, dark LaunchScreen, assets and source are packaged in:
 
 ```text
-releases/ios/MyCIC-ios-source-v1.8.0+12.zip
+releases/ios/MyCIC-ios-source-v1.9.0+14.zip
 releases/ios/MyCIC-ios-source.zip
 ```
 
 On a Mac with Xcode:
 
 ```bash
-unzip MyCIC-ios-source-v1.8.0+12.zip -d MyCIC-ios
+unzip MyCIC-ios-source-v1.9.0+14.zip -d MyCIC-ios
 cd MyCIC-ios
 flutter pub get
 
@@ -502,31 +504,39 @@ Outputs:
 ```text
 build/linux/x64/release/bundle/canadian_institute_app
 releases/linux/MyCIC-linux-x64/
-releases/linux/MyCIC-linux-x64-v1.8.0+12.tar.gz
+releases/linux/MyCIC-linux-x64-v1.9.0+14.tar.gz
 ```
 
 ### Build Windows and macOS
 
 ```bash
 # Windows (from Windows with Visual Studio C++ tools)
+# Or unpack releases/desktop/MyCIC-Windows-desktop-source.zip on Windows and run:
+flutter pub get
+flutter build windows --release
 ./build_app.bat windows
-# or: flutter build windows --release
 
 # macOS (from macOS with Xcode)
+# Or unpack releases/desktop/MyCIC-macOS-desktop-source.zip on macOS and run:
+flutter pub get
+flutter build macos --release
 ./build_app.sh macos
-# or: flutter build macos --release
 ```
+
+> Windows `.exe` and macOS `.app` binaries require their respective host toolchains (Windows/Visual Studio and macOS/Xcode) and cannot be compiled on a Linux host. Ready-to-build desktop source bundles for both platforms are exported in `releases/desktop/` and `releases/latest/`.
 
 ### Current Release Artifacts
 
-Everything exported for version `1.8.0+12` lives in `releases/`:
+Everything exported for version `1.9.0+14` lives in `releases/`:
 
 | Platform | File | Notes |
 |---|---|---|
-| Android | `releases/latest/MyCIC-Android-v1.8.0+12.apk` | 73 MB, debug-signed automatically, ready to install |
+| Android | `releases/latest/MyCIC-Android-v1.9.0+14.apk` | 73 MB, debug-signed automatically, ready to install |
 | Android (original path) | `releases/android/MyCIC-release.apk` | Latest APK copy tracked by the repository |
-| iOS | `releases/latest/MyCIC-iOS-source-v1.8.0+12.zip` | 5 MB source bundle with icons + LaunchScreen; build IPA on macOS |
-| Linux | `releases/latest/MyCIC-Linux-x64-v1.8.0+12.tar.gz` | 14 MB self-contained Linux bundle archive |
+| iOS | `releases/latest/MyCIC-iOS-source-v1.9.0+14.zip` | 5 MB source bundle with icons + LaunchScreen; build IPA on macOS |
+| Linux | `releases/latest/MyCIC-Linux-x64-v1.9.0+14.tar.gz` | 14 MB self-contained Linux bundle archive |
+| Windows desktop | `releases/desktop/MyCIC-Windows-desktop-source.zip` | Ready-to-build Windows desktop project (`flutter build windows --release` on Windows + Visual Studio C++); versioned copy in `releases/latest/` |
+| macOS desktop | `releases/desktop/MyCIC-macOS-desktop-source.zip` | Ready-to-build macOS desktop project (`flutter build macos --release` on macOS + Xcode); versioned copy in `releases/latest/` |
 | Docs | `releases/latest/AGENTS.md`, `CHANGELOG.md`, `README.md`, `RUN_APP.md`, `RELEASE_INFO.md` | Latest documentation snapshot |
 | Checksums | `releases/latest/SHA256SUMS.txt` | SHA-256 hashes of the three release archives |
 
@@ -588,7 +598,7 @@ flutter test
 Current results:
 
 - `flutter analyze`: **no errors or warnings** (only SDK deprecation info notices for the existing Material import style).
-- `flutter test`: **61 tests passing**, covering:
+- `flutter test`: **63 tests passing**, covering:
   - Core logic: academic numbers, schedule rules, attendance analytics, quiz analytics, grading.
   - Notifications: JSON route/read receipts, per-user read state, role targeting, clearing only the current account's items.
   - Router stability: GoRouter identity never changes on app-state updates and the assistant keeps its state while messages/notifications update;
@@ -597,10 +607,10 @@ Current results:
   - Permissions: groups, direct grants, explicit denials, system table selection and route gating.
   - AI: default free provider configuration, local replies and missing-key fallback.
   - Localization: language switching, dynamic translation patterns, `AppTextField`, full English audit of 38 pages.
-  - UI: splash emblem/animation, developer page, appearance controls, permission page, account creation flow.
+  - UI: splash emblem/animation, developer page, appearance controls (language, dark mode, font family, card radius, accent presets, custom color sheet, notification tone selection), permission page, account creation flow.
   - Responsive layout: 320×640, 360×800, 768×1024, 1440×900, and small screens at 115% font scale for every page and role shell.
 - Release builds verified:
-  - Android APK built successfully for `1.8.0+12`.
+  - Android APK built successfully for `1.9.0+14`.
   - Linux release bundle built successfully.
   - iOS source archive prepared and verified for Xcode.
 

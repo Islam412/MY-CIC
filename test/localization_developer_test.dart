@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:canadian_institute_app/core/appearance_controller.dart';
 import 'package:canadian_institute_app/core/locale_controller.dart';
+import 'package:canadian_institute_app/core/sound_controller.dart';
 import 'package:canadian_institute_app/core/theme.dart';
 import 'package:canadian_institute_app/core/translations.dart';
 import 'package:canadian_institute_app/ui/common/widgets.dart';
@@ -138,5 +139,77 @@ void main() {
     expect(appLocale.value.languageCode, 'en');
     expect(find.text('Language'), findsOneWidget);
     expect(find.text('Dark mode'), findsOneWidget);
+  });
+
+  test('theme applies custom font family and card radius', () {
+    final theme = AppTheme.themed(
+      background: AppBackground.aurora,
+      dark: false,
+      scale: 1.0,
+      accent: const Color(0xFFD81B60),
+      fontFamily: 'Almarai',
+      cardRadius: 14,
+    );
+    expect(theme.textTheme.bodyMedium?.fontFamily, 'Almarai');
+    final shape = theme.cardTheme.shape! as RoundedRectangleBorder;
+    expect(shape.borderRadius, BorderRadius.circular(14));
+  });
+
+  testWidgets('appearance page customizes font, cards, accent color and notification tone', (tester) async {
+    tester.view.physicalSize = const Size(1200, 3800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    appLocale.value = const Locale('ar');
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        theme: AppTheme.light(),
+        home: const Scaffold(body: AppearancePage()),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final almarai = find.text('خط المراعي');
+    await tester.ensureVisible(almarai);
+    await tester.tap(almarai);
+    await tester.pumpAndSettle();
+    expect(container.read(fontFamilyProvider), 'almarai');
+
+    final sharp = find.text('حاد');
+    await tester.ensureVisible(sharp);
+    await tester.tap(sharp);
+    await tester.pumpAndSettle();
+    expect(container.read(cardRadiusProvider), 14);
+
+    final rose = find.text('وردي');
+    await tester.ensureVisible(rose);
+    await tester.tap(rose);
+    await tester.pumpAndSettle();
+    expect(container.read(accentColorProvider).toARGB32(), const Color(0xFFD81B60).toARGB32());
+
+    final customButton = find.text('لون مخصص').first;
+    await tester.ensureVisible(customButton);
+    await tester.tap(customButton);
+    await tester.pumpAndSettle();
+    expect(find.text('درجة اللون'), findsOneWidget);
+    expect(find.text('التشبع'), findsOneWidget);
+    expect(find.text('السطوع'), findsOneWidget);
+    await tester.tap(find.text('تطبيق'));
+    await tester.pumpAndSettle();
+    expect(find.text('درجة اللون'), findsNothing);
+    expect(container.read(accentColorProvider).toARGB32(), const Color(0xFFD81B60).toARGB32());
+
+    final softTone = find.descendant(
+      of: find.byKey(const Key('notification-sound-picker')),
+      matching: find.text('نغمة ناعمة'),
+    );
+    await tester.ensureVisible(softTone);
+    await tester.tap(softTone);
+    await tester.pumpAndSettle();
+    expect(container.read(notificationSoundProvider), 'tone_soft');
+    expect(soundOptions.length, greaterThanOrEqualTo(7));
+    expect(soundOptions.keys, containsAll(['tone_chime', 'tone_soft', 'tone_bright', 'tone_pulse', 'tone_alert', 'tone_calm', 'tone_bell']));
   });
 }

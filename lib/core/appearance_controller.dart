@@ -63,6 +63,24 @@ const List<({String label, Color color})> accentOptions = [
   (label: 'أخضر', color: Color(0xFF17946A)),
   (label: 'برتقالي', color: Color(0xFFE06C3A)),
   (label: 'ذهبي', color: Color(0xFFB8860B)),
+  (label: 'وردي', color: Color(0xFFD81B60)),
+  (label: 'سماوي', color: Color(0xFF0284C7)),
+  (label: 'نيلي', color: Color(0xFF4338CA)),
+  (label: 'زمردي', color: Color(0xFF059669)),
+  (label: 'قرمزي', color: Color(0xFFC62828)),
+  (label: 'رمادي', color: Color(0xFF475569)),
+];
+
+const List<({String id, String label, String family})> fontFamilyOptions = [
+  (id: 'amiry', label: 'خط أميري', family: 'Amiry'),
+  (id: 'almarai', label: 'خط المراعي', family: 'Almarai'),
+];
+
+const double defaultCardRadius = 24;
+const List<({double radius, String label})> cardRadiusOptions = [
+  (radius: 28, label: 'دائري'),
+  (radius: 24, label: 'متوازن'),
+  (radius: 14, label: 'حاد'),
 ];
 
 final backgroundProvider = StateProvider<AppBackground>((ref) {
@@ -80,7 +98,18 @@ final fontScaleProvider = StateProvider<double>((ref) => double.tryParse(LocalSt
 final accentColorProvider = StateProvider<Color>((ref) {
   final stored = int.tryParse(LocalStore.read('appearance.accent') ?? '');
   if (stored == null) return accentOptions.first.color;
-  return accentOptions.any((option) => option.color.toARGB32() == stored) ? Color(stored) : accentOptions.first.color;
+  return Color(stored);
+});
+
+final fontFamilyProvider = StateProvider<String>((ref) {
+  final stored = LocalStore.read('appearance.font');
+  return fontFamilyOptions.any((option) => option.id == stored) ? stored! : fontFamilyOptions.first.id;
+});
+
+final cardRadiusProvider = StateProvider<double>((ref) {
+  final stored = double.tryParse(LocalStore.read('appearance.radius') ?? '');
+  if (stored == null) return defaultCardRadius;
+  return stored.clamp(10, 30).toDouble();
 });
 
 void setBackground(WidgetRef ref, AppBackground value) {
@@ -103,9 +132,23 @@ void setAccentColor(WidgetRef ref, Color value) {
   LocalStore.write('appearance.accent', value.toARGB32().toString());
 }
 
+void setFontFamily(WidgetRef ref, String value) {
+  final id = fontFamilyOptions.any((option) => option.id == value) ? value : fontFamilyOptions.first.id;
+  ref.read(fontFamilyProvider.notifier).state = id;
+  LocalStore.write('appearance.font', id);
+}
+
+void setCardRadius(WidgetRef ref, double value) {
+  final radius = value.clamp(10, 30).toDouble();
+  ref.read(cardRadiusProvider.notifier).state = radius;
+  LocalStore.write('appearance.radius', radius.toStringAsFixed(0));
+}
+
 void resetAppearance(WidgetRef ref) {
   setBackground(ref, AppBackground.aurora);
   setDarkMode(ref, false);
   setFontScale(ref, 1.0);
   setAccentColor(ref, accentOptions.first.color);
+  setFontFamily(ref, fontFamilyOptions.first.id);
+  setCardRadius(ref, defaultCardRadius);
 }

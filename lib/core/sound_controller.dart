@@ -4,7 +4,11 @@ import '../services/local_store.dart';
 
 const soundOptions = <String, String>{
   'tone_chime': 'رنين واضح',
+  'tone_soft': 'نغمة ناعمة',
+  'tone_bright': 'نغمة مشرقة',
   'tone_pulse': 'نبض هادئ',
+  'tone_alert': 'تنبيه لطيف',
+  'tone_calm': 'نغمة هادئة',
   'tone_bell': 'جرس ميتنج',
 };
 

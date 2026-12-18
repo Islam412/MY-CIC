@@ -14,12 +14,12 @@
 
 - تطبيق Flutter لـ **Canadian Institute Egypt (My CIC)** — منصة موحدة للطلاب والدكاترة والإدارة والمالية والدعم التقني، بهوية CIC (ورقة القيقب الحمراء + CIC) وأيقونة مخصصة وشاشة بداية متحركة.
 - **Local-first**: البيانات محلية على الجهاز (`SharedPreferences` بمفاتيح `ci_v1_*` و`ci_*` و`appearance.*` و`ai.*`) والصور/المرفقات ملفات عبر `MediaStore` وليس base64 داخل التخزين.
-- **الإصدار الحالي:** `1.8.0+12` (تحقق من `pubspec.yaml` و`lib/core/config.dart` لأن الرقم يتغير).
+- **الإصدار الحالي:** `1.9.0+14` (تحقق من `pubspec.yaml` و`lib/core/config.dart` لأن الرقم يتغير).
 - **الأدوار:** `student` (طالب)، `doctor` (دكتور)، `admin` (إدارة)، `finance` (مالي)، `technical` (تقني).
 - **الحسابات التجريبية:** كل الأدوار بكلمة المرور `123456` (تُهاجَر تلقائيًا إلى تخزين مُملَّح SHA-256 عبر `lib/services/auth_service.dart`؛ لا تُخزَّن كلمات المرور نصًا صريحًا).
 - **حساب المالك:** `owner@ci.edu.eg` / `CIC-Admin@2026` (`AppRole.admin`، id `u_admin_owner`، الرقم الأكاديمي `CI-EMP-007`)، ويتأكد `AppController.build` من إضافته للبيانات القديمة.
 
-## 3) المزايا الحالية المكتملة (حتى `1.8.0+12`)
+## 3) المزايا الحالية المكتملة (حتى `1.9.0+14`)
 
 ### الذكاء الاصطناعي «كي» (`lib/services/ai_service.dart` و`lib/core/ai_settings.dart` و`lib/core/config.dart`)
 - المزود الافتراضي `free` = **ذكاء اصطناعي مجاني فوري بدون مفتاح** (`AppConfig.defaultAiProvider = 'free'`)؛ قائمة `AppConfig.freeAiEndpoints` تشمل Wikimedia Qwen وFree AI (apiaifree) وFLM وPollinations (بدون مفتاح) مع اختيار «الموديل المجاني» في إعدادات كي. يجرّب الموديل المختار أولاً ثم يوزّع الطلب على بقية المزودات المجانية بالتوازي (`_askFree` + `Completer`)؛ لا يرجع للرد المحلي إلا عند فشل الجميع. وإعداد `aiProviderProvider` يعيد الأجهزة القديمة المحفوظة على مزود بمفتاح فارغ تلقائيًا إلى `free`.
@@ -62,6 +62,14 @@
 - **إعدادات الإشعارات:** `lib/core/notification_settings.dart` (`systemNotificationsProvider` + `setSystemNotifications`) مع مفتاح **إشعارات النظام** في صفحة المظهر (`appearance_page.dart`، مفتاح اختبار `system-notifications-switch`) وحفظ `notifications.enabled`؛ إيقافه يلغي إشعارات النظام الحالية، وتشغيله يطلب الصلاحية.
 - **استقرار الراوتر (إصلاح إعادة التحميل/الفتح من جديد):** `routerProvider` في `lib/routing/router.dart` لم يعد `ref.watch(appProvider)` كاملًا؛ يستخدم `_AuthRefreshNotifier` و`refreshListenable` مع `ref.listen(appProvider.select((s) => s.currentUser?.id))`، والـ redirect يقرأ الحالة بـ `ref.read`. إرسال رسالة للمساعد أو تحديث/تنزيل/إشعار لا يعيد إنشاء `GoRouter` ولا يفتح الصفحة من جديد؛ `SplashPage` يتأكد أن المسار ما زال `/splash` قبل الانتقال بعد المؤقت. اختبارات `test/notifications_router_test.dart` تتحقق من ثبات نسخة الراوتر واستمرار حالة `AiAssistantPage`.
 
+### نغمات الإشعارات وتخصيص الواجهة (جديد في `1.9.0+14`)
+- **7 نغمات إشعارات/ميتنج:** `tone_chime`, `tone_soft`, `tone_bright`, `tone_pulse`, `tone_alert`, `tone_calm`, `tone_bell` في `assets/sounds/` ونسخها في `android/app/src/main/res/raw/` (ملفات WAV مولّدة بجودة 44.1kHz). تسمياتها في `lib/core/sound_controller.dart` (`soundOptions`) مع مفاتيح ترجمة إنجليزية.
+- **اختيار ومعاينة:** قسم «الأصوات والنغمات» في `lib/ui/settings/appearance_page.dart` يعرض `_SoundPicker` للاختيار من كل النغمات (للإشعارات ولمكالمات الميتنج كلٌّ على حدة) والضغط على أي نغمة يحفظها فورًا ويشغّل معاينة حقيقية عبر `NotificationService.previewSound(sound, {meeting})` (يطلب الصلاحية ثم يعرض إشعار نظام بالنغمة المختارة). `AppController.notify` يقرأ `sound.notification` و`live_pages.dart` يقرأ `sound.meeting`.
+- **ألوان أكثر + لون مخصص:** `accentOptions` في `lib/core/appearance_controller.dart` تحتوي 12 لونًا (أزرق/تركوازي/بنفسجي/أخضر/برتقالي/ذهبي/وردي/سماوي/نيلي/زمردي/قرمزي/رمادي)، و`accentColorProvider` يقبل أي لون محفوظ (ARGB). زر «لون مخصص» يفتح `_showCustomColorSheet` بمنزلقات Hue/Saturation/Brightness ومعاينة HEX وزر تطبيق.
+- **نوع الخط:** `fontFamilyOptions` (Amiry/Amiri وAlmarai) و`fontFamilyProvider` (`appearance.font`)؛ `AppTheme.light/themed` تستقبل `fontFamily` وتطبقه على كل الـ TextTheme وعناصر الثيم. `app.dart` يمرر الخط المختار.
+- **شكل البطاقات:** `cardRadiusOptions` (دائري 28 / متوازن 24 / حاد 14) و`cardRadiusProvider` (`appearance.radius`)؛ `AppTheme.themed(..., cardRadius:)` يحسب نصف القطر للبطاقات والحقول والنوافذ والقوائم والأزرار. `resetAppearance` يعيد كل شيء للافتراضي.
+- **اختبارات:** في `test/localization_developer_test.dart` اختبار لتطبيق الخط وشكل البطاقة على الثيم واختبار واجهة لتغيير الخط وشكل البطاقات واللون الجاهز وفتح اللون المخصص وتطبيقه واختيار نغمة إشعار `tone_soft`.
+
 ### صفحة المطور (جديد في `1.6.0+10`)
 - `lib/ui/settings/developer_page.dart` مع المسار `/developer` (يُفتح من الملف الشخصي، المظهر، القائمة الجانبية، وقائمة «المزيد»/البرغر).
 - صورة المطور `assets/images/islam_hamdy.jpg` (مضافة في `pubspec.yaml`) + نبذة + بطاقات تواصل تُفتح عبر `url_launcher` مع نسخ الهاتف/البريد:
@@ -76,6 +84,7 @@
 - الثوابت العناوين موجودة كـ `DeveloperPage.phone/email/portfolio/github/...` وقابلة للاستخدام في الاختبارات.
 
 ### الهوية البصرية والأيقونة وشاشة البداية (جديد في `1.7.0+11`)
+- **الأصوات:** `assets/sounds/tone_*.wav` (7 نغمات) ومنسوخة إلى `android/app/src/main/res/raw/`، ومضافة عبر `assets/sounds/` في `pubspec.yaml`.
 - **الأصول:** `docs/branding/icon.svg` و`emblem.svg` و`foreground.svg` و`logo_wide.svg` (مصادر SVG)، والنسخ النقطية `assets/images/cic_icon.png` و`cic_emblem.png` و`cic_logo_wide.png` ومعاينات `docs/images/app_icon.png` و`logo_wide.png`.
 - **توليد الأيقونات:** `python3 tool/generate_brand_icons.py` (يتطلب Pillow) يولّد: أيقونات Android `mipmap-*/ic_launcher.png` و`ic_launcher_foreground.png`، أيقونة تكيفية `mipmap-anydpi-v26/ic_launcher.xml` ولون `colors.xml`، شعار إطلاق Android `drawable-nodpi/launch_logo.png`، جميع مقاسات `ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-*.png`، صور `LaunchImage*.png` لـ iOS، أيقونات macOS `app_icon_*.png`، و`windows/runner/resources/app_icon.ico` متعدد المقاسات.
 - **شاشة الإطلاق الأصلية:** Android `drawable/launch_background.xml` + `values/styles.xml` و`values-v31/styles.xml` بخلفية `#0A0E15` وشعار CIC في المنتصف؛ iOS `LaunchScreen.storyboard` بخلفية داكنة و`LaunchImage` جديدة.
@@ -95,7 +104,7 @@
 - **لا مفاتيح أو أسرار في الكود**: `geminiApiKey` وFirebase keys تبقى فارغة، ومفاتيح API تُدخل من التطبيق وتُخزَّن محليًا فقط. لا تطبع أي مفتاح أو توكن ولا ترفعه إلى git، ولا تُضِف أسرارًا في `android/key.properties` (الملف مستثنى أصلًا من Git).
 - **البيانات المحلية**: حافظ على مفاتيح `ci_v1_*` و`ci_*` و`appearance.*` و`ai.*` وعلى النسخ الاحتياطي/الاستعادة في `lib/ui/settings/database_page.dart`، ولا تفقد بيانات المستخدم عند التعديل.
 - **التعريب الكامل**: أي نص واجهة جديد يجب أن يكون له ترجمة إنجليزية في `translations.dart` وأن يُلفّ بـ `AppText`/`tx`؛ شغّل `flutter test test/localization_pages_test.dart`.
-- **الجودة**: `flutter analyze` بدون أخطاء أو تحذيرات، و`flutter test` ينجح بالكامل (حاليًا **61 اختبارًا** في `test/widget_test.dart` و`test/system_tables_test.dart` و`test/owner_account_test.dart` و`test/responsive_layout_test.dart` و`test/localization_developer_test.dart` و`test/localization_pages_test.dart` و`test/splash_test.dart` و`test/notifications_router_test.dart`). أي تعديل منطقي أو واجهة يضيف/يحدّث اختبارًا مناسبًا.
+- **الجودة**: `flutter analyze` بدون أخطاء أو تحذيرات، و`flutter test` ينجح بالكامل (حاليًا **63 اختبارًا** في `test/widget_test.dart` و`test/system_tables_test.dart` و`test/owner_account_test.dart` و`test/responsive_layout_test.dart` و`test/localization_developer_test.dart` و`test/localization_pages_test.dart` و`test/splash_test.dart` و`test/notifications_router_test.dart`). أي تعديل منطقي أو واجهة يضيف/يحدّث اختبارًا مناسبًا.
 - **التوثيق**: حدّث `CHANGELOG.md` و`README.md` وهذا الملف عند إضافة ميزة أو تغيير سلوك أو رفع الإصدار.
 
 ## 5) بنية المشروع
@@ -152,10 +161,11 @@ flutter test
 - **ملاحظة البيئة (Flatpak):** إذا كان OpenCode يعمل داخل Flatpak sandbox بينما أدوات البناء على المضيف، شغّل أوامر Flutter/Android عبر:
   `flatpak-spawn --host bash -lc 'cd ".../canadian_institute_app" && export JAVA_HOME=/home/islam/.local/share/jdks/jdk-17.0.21.1+2 && export PATH="$JAVA_HOME/bin:/home/islam/development/flutter/bin:$PATH" && flutter build apk --release'`
   (أو مسار JDK 17 المتاح على الجهاز). لا تنسَ إيقاف أي نسخة قديمة تعمل قبل إعادة البناء/التشغيل.
-- **المخرجات الحالية في `releases/` (الإصدار `1.8.0+12`):**
-  - `releases/android/MyCIC-release.apk` و`releases/android/MyCIC-release-v1.8.0+12.apk` (موقّع debug تلقائيًا)
-  - `releases/linux/MyCIC-linux-x64/` و`releases/linux/MyCIC-linux-x64-v1.8.0+12.tar.gz`
-  - `releases/ios/MyCIC-ios-source-v1.8.0+12.zip` و`releases/ios/MyCIC-ios-source.zip` (مصدر iOS كامل مع الأيقونات وLaunchScreen؛ بناء IPA النهائي يحتاج macOS + Xcode)
+- **المخرجات الحالية في `releases/` (الإصدار `1.9.0+14`):**
+  - `releases/android/MyCIC-release.apk` و`releases/android/MyCIC-release-v1.9.0+14.apk` (موقّع debug تلقائيًا)
+  - `releases/linux/MyCIC-linux-x64/` و`releases/linux/MyCIC-linux-x64-v1.9.0+14.tar.gz`
+  - `releases/ios/MyCIC-ios-source-v1.9.0+14.zip` و`releases/ios/MyCIC-ios-source.zip` (مصدر iOS كامل مع الأيقونات وLaunchScreen؛ بناء IPA النهائي يحتاج macOS + Xcode)
+  - `releases/desktop/MyCIC-Windows-desktop-source.zip` و`releases/desktop/MyCIC-macOS-desktop-source.zip` (مصدر سطح المكتب لبناء `.exe`/`.app` على Windows/macOS؛ لا يمكن بناءهما على Linux)
 - **بناء iOS على macOS:** فُكّ حزمة المصدر ثم `flutter pub get` و`flutter build ios --release --no-codesign`، ثم افتح `ios/Runner.xcworkspace` واضبط Team/Bundle ID وأنشئ Archive/IPA.
 
 ## 7) حسابات تجريبية وبيانات حساسة

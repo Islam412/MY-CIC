@@ -7,10 +7,10 @@
 | الحقل | القيمة |
 |---|---|
 | آخر تحديث | `2026-12-19` |
-| الإصدار الحالي | `1.8.0+12` |
+| الإصدار الحالي | `1.9.0+14` |
 | الفرع | `main` |
 | آخر Commit | `fd88e61` — feat: release 1.7.0+11 with CIC branding, bilingual UI and release exports (تحديثات 1.8.0+12 في working tree) |
-| الحالة | جاهز للنشر — إصلاح صفحة الأشخاص للموبايل، نظام إشعارات كامل داخل التطبيق وعلى النظام، استقرار التنقل وعدم إعادة فتح الصفحات عند المحادثة/التحميل، ومساعد كي مربوط بموديلات مجانية موثوقة مع اختيار الموديل وسباق المزودات |
+| الحالة | جاهز للنشر — نغمات إشعارات متعددة قابلة للتغيير والمعاينة، تخصيص كامل للواجهة (ألوان جاهزة/مخصصة، نوع الخط، شكل البطاقات، الخلفيات، الوضع الداكن، حجم الخط، اللغة)، نظام إشعارات كامل، استقرار التنقل، مساعد كي بموديلات مجانية موثوقة، وإصدارات محدثة لكل المنصات |
 
 ## اتفاقية كتابة السجل
 
@@ -24,6 +24,34 @@
 
 ## [غير منشور]
 - لا توجد تغييرات غير منشورة حاليًا.
+
+---
+
+## [1.9.0+14] — 2026-12-19 — working tree
+
+### أُضيف
+- **نغمات إشعارات متعددة:** 7 نغمات WAV جديدة/موجودة في `assets/sounds/` ومنسوخة إلى `android/app/src/main/res/raw/`: `tone_chime`, `tone_soft`, `tone_bright`, `tone_pulse`, `tone_alert`, `tone_calm`, `tone_bell`.
+- **اختيار النغمة مع المعاينة:** في `appearance_page.dart` ويدجت `_SoundPicker` لكل من نغمة الإشعارات ونغمة مكالمات الميتنج؛ الضغط على أي نغمة يحفظها ويشغّل معاينة حقيقية عبر `NotificationService.previewSound` (إشعار نظام حقيقي بالنغمة المختارة). تُحفظ الاختيارات في `sound.notification` و`sound.meeting` وتُستخدم تلقائيًا في إشعارات الأحداث والميتنجات.
+- **ألوان مخصصة:** 6 ألوان أساسية إضافية (وردي، سماوي، نيلي، زمردي، قرمزي، رمادي) + نافذة **لون مخصص** بمنزلقات درجة اللون/التشبع/السطوع مع معاينة HEX وتطبيق فوري (`_showCustomColorSheet`).
+- **نوع الخط:** اختيار بين Amiri (أميري) وAlmarai (المراعي) مع معاينة مباشرة، وتطبيق الخط على كامل الثيم عبر `fontFamilyProvider` و`AppTheme.themed(fontFamily:)`.
+- **شكل البطاقات:** اختيار انحناء الزوايا (دائري/متوازن/حاد) عبر `cardRadiusProvider` (`appearance.radius`) ويُطبق على البطاقات والحقول والنوافذ والقوائم والأزرار في الثيم.
+- **اختبارات جديدة:** في `test/localization_developer_test.dart` اختبار تطبيق الخط وشكل البطاقة على `AppTheme.themed` واختبار واجهة لتغيير الخط وشكل البطاقات واللون الجاهز وفتح اللون المخصص وتطبيقه واختيار نغمة الإشعارات؛ الإجمالي الآن **63 اختبارًا**.
+
+### تغيّر
+- `pubspec.yaml`: رفع الإصدار إلى `1.9.0+14` وإضافة `assets/sounds/` كمجلد أصول كامل.
+- `lib/core/theme.dart`: `light()` و`themed()` يقبلان `fontFamily` و`cardRadius`، وإزالة `const` من أنماط النصوص التي تستخدم الخط الديناميكي.
+- `lib/app.dart`: تمرير الخط المختار ونصف قطر البطاقات إلى الثيم.
+- `lib/core/appearance_controller.dart`: إضافة `fontFamilyOptions`/`fontFamilyProvider`/`setFontFamily` و`cardRadiusOptions`/`cardRadiusProvider`/`setCardRadius` وتوسيع `accentOptions` إلى 12 لونًا وقبول أي لون مخزن في `accentColorProvider` وإعادة تعيين الخط والشكل في `resetAppearance`.
+- `lib/core/sound_controller.dart`: إضافة النغمات الجديدة إلى `soundOptions`.
+- `lib/services/notification_service.dart`: إضافة `previewSound`.
+- `README.md` و`AGENTS.md` و`RUN_APP.md`: تحديث الإصدار 1.9.0+14 والتوثيق بمزايا النغمات والتخصيص وحزم سطح المكتب.
+- تحديث نسخ Android/Linux وiOS source وحزم Windows/macOS desktop source في `releases/` وحذف الإصدارات القديمة وتحديث `releases/latest/`.
+
+### ملاحظات
+- `flutter analyze`: لا أخطاء أو تحذيرات (ملاحظات إهمال SDK فقط).
+- `flutter test`: **63 اختبارًا ناجحًا**.
+- **المنصات:** Android APK مبني، Linux bundle مبني، iOS source zip محدث (IPA يحتاج macOS/Xcode)، وWindows/macOS desktop source zips جاهزة للبناء على أنظمتها (لا يمكن بناء `.exe`/`.app` على Linux).
+- **التنظيف:** حُذفت الإصدارات القديمة من `releases/android` و`releases/ios` و`releases/linux` و`releases/latest` و`build/app/outputs/flutter-apk`، وأبقي فقط إصدار `1.9.0+14`.
 
 ---
 

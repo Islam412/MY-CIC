@@ -1,7 +1,7 @@
 name: canadian_institute_app
 description: "Canadian Institute Egypt - unified mobile platform for students, doctors, admin, finance and technical teams."
 publish_to: 'none'
-version: 1.8.0+12
+version: 1.9.0+14
 
 environment:
   sdk: ^3.13.1
@@ -46,9 +46,7 @@ flutter:
   assets:
     - assets/fonts/OFL.txt
     - assets/fonts/Amiri-OFL.txt
-    - assets/sounds/tone_chime.wav
-    - assets/sounds/tone_pulse.wav
-    - assets/sounds/tone_bell.wav
+    - assets/sounds/
     - assets/images/
   fonts:
     - family: Amiry

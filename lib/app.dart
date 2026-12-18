@@ -46,10 +46,13 @@ class _CanadianInstituteAppState extends ConsumerState<CanadianInstituteApp> {
     final dark = ref.watch(darkModeProvider);
     final scale = ref.watch(fontScaleProvider);
     final accent = ref.watch(accentColorProvider);
+    final fontId = ref.watch(fontFamilyProvider);
+    final radius = ref.watch(cardRadiusProvider);
+    final fontFamily = fontFamilyOptions.firstWhere((option) => option.id == fontId, orElse: () => fontFamilyOptions.first).family;
     return MaterialApp.router(
       title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.themed(background: background, dark: dark, scale: scale, accent: accent),
+      theme: AppTheme.themed(background: background, dark: dark, scale: scale, accent: accent, fontFamily: fontFamily, cardRadius: radius),
       routerConfig: router,
       locale: locale,
       supportedLocales: const [Locale('ar'), Locale('en')],

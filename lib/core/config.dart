@@ -5,7 +5,7 @@ import 'locale_controller.dart';
 
 class AppConfig {
   static const String appName = 'My CIC';
-  static const String appVersion = '1.8.0+12';
+  static const String appVersion = '1.9.0+14';
   static const String appNameEn = 'Canadian Institute Egypt';
   static const String tagline = 'منصة واحدة لكل أفراد المعهد';
 
